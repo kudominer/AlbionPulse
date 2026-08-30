@@ -1,3 +1,5 @@
+using AlbionDataAvalonia.Locations;
+using AlbionDataAvalonia.Locations.Models;
 using AlbionDataAvalonia.Network.Models;
 using AlbionDataAvalonia.Network.Services;
 using AlbionDataAvalonia.Settings;
@@ -5,6 +7,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -16,6 +19,7 @@ public partial class FlipProfitViewModel : ViewModelBase
     private readonly FlipAnalyzerService _flipAnalyzerService;
     private readonly SettingsManager _settingsManager;
     private readonly TradeService _tradeService;
+    private readonly MarketArbitrageService _marketArbitrageService;
 
     [ObservableProperty]
     private ObservableCollection<ClosedFlip> closedFlips = [];
@@ -62,17 +66,108 @@ public partial class FlipProfitViewModel : ViewModelBase
     [ObservableProperty]
     private string selectedLocation = "All";
 
+    [ObservableProperty]
+    private bool isScannerTabSelected;
+
+    [ObservableProperty]
+    private ObservableCollection<ArbitrageOpportunity> opportunities = [];
+
+    [ObservableProperty]
+    private ObservableCollection<string> buyLocationOptions = [];
+
+    [ObservableProperty]
+    private ObservableCollection<string> sellLocationOptions = [];
+
+    [ObservableProperty]
+    private string selectedBuyLocation = string.Empty;
+
+    [ObservableProperty]
+    private string selectedSellLocation = string.Empty;
+
+    [ObservableProperty]
+    private ObservableCollection<string> sortModeOptions = ["Lợi nhuận", "ROI %"];
+
+    [ObservableProperty]
+    private string selectedSortMode = "Lợi nhuận";
+
+    public bool HasScannerData => Opportunities.Count > 0;
+
+    public bool IsOpenTabSelected => !IsClosedTabSelected && !IsScannerTabSelected;
+
+    public int TotalOpportunities => Opportunities.Count;
+
+    public long BestNetProfitSilver => Opportunities.Count > 0 ? Opportunities.Max(o => o.NetProfitSilver) : 0;
+
+    public double AvgRoiPercent => Opportunities.Count > 0 ? Opportunities.Average(o => o.RoiPercent) : 0;
+
+    partial void OnOpportunitiesChanged(ObservableCollection<ArbitrageOpportunity> value)
+    {
+        OnPropertyChanged(nameof(HasScannerData));
+        OnPropertyChanged(nameof(TotalOpportunities));
+        OnPropertyChanged(nameof(BestNetProfitSilver));
+        OnPropertyChanged(nameof(AvgRoiPercent));
+    }
+
+    partial void OnIsScannerTabSelectedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsOpenTabSelected));
+    }
+
+    partial void OnIsClosedTabSelectedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsOpenTabSelected));
+    }
+
     public FlipProfitViewModel(
         FlipAnalyzerService flipAnalyzerService,
         SettingsManager settingsManager,
-        TradeService tradeService)
+        TradeService tradeService,
+        MarketArbitrageService marketArbitrageService)
     {
         _flipAnalyzerService = flipAnalyzerService;
         _settingsManager = settingsManager;
         _tradeService = tradeService;
+        _marketArbitrageService = marketArbitrageService;
 
         crossCity = _settingsManager.UserSettings.FlipCrossCity;
+        InitializeScanner();
         _tradeService.OnTradeAdded += OnTradeAdded;
+        _tradeService.OnMarketOrdersChanged += OnMarketOrdersChanged;
+    }
+
+    private void InitializeScanner()
+    {
+        var markets = AlbionLocations.GetMarketLocations();
+        var buyNames = markets.Select(m => m.FriendlyName).ToList();
+        var sellNames = markets.Select(m => m.FriendlyName).ToList();
+        BuyLocationOptions = new ObservableCollection<string>(buyNames);
+        SellLocationOptions = new ObservableCollection<string>(sellNames);
+
+        SelectedBuyLocation = ResolveFriendlyName(buyNames, _settingsManager.UserSettings.FlipBuyMarketLocationId, 3003) ?? buyNames.FirstOrDefault() ?? string.Empty;
+        SelectedSellLocation = ResolveFriendlyName(sellNames, _settingsManager.UserSettings.FlipSellMarketLocationId, 3005) ?? sellNames.FirstOrDefault() ?? string.Empty;
+    }
+
+    private void OnMarketOrdersChanged()
+    {
+        Dispatcher.UIThread.Post(() => _ = LoadScannerAsync());
+    }
+
+    private string? ResolveFriendlyName(IReadOnlyList<string> friendlyNames, int? locationId, int fallbackId)
+    {
+        var id = locationId ?? fallbackId;
+        var friendlyName = AlbionLocations.GetMarketLocations()
+            .Where(m => m.IdInt == id)
+            .Select(m => m.FriendlyName)
+            .FirstOrDefault();
+        return friendlyName ?? friendlyNames.FirstOrDefault();
+    }
+
+    private int? GetSelectedMarketId(string selectedFriendlyName)
+    {
+        return AlbionLocations.GetMarketLocations()
+            .Where(m => string.Equals(m.FriendlyName, selectedFriendlyName, StringComparison.OrdinalIgnoreCase))
+            .Select(m => m.IdInt)
+            .FirstOrDefault();
     }
 
     private void OnTradeAdded(Trade trade)
@@ -152,12 +247,83 @@ public partial class FlipProfitViewModel : ViewModelBase
     [RelayCommand]
     public void SelectClosedTab()
     {
+        IsScannerTabSelected = false;
         IsClosedTabSelected = true;
     }
 
     [RelayCommand]
     public void SelectOpenTab()
     {
+        IsScannerTabSelected = false;
         IsClosedTabSelected = false;
+    }
+
+    [RelayCommand]
+    public void SelectScannerTab()
+    {
+        IsClosedTabSelected = false;
+        IsScannerTabSelected = true;
+    }
+
+    partial void OnSelectedBuyLocationChanged(string value)
+    {
+        var id = GetSelectedMarketId(value);
+        if (id.HasValue)
+        {
+            _settingsManager.UserSettings.FlipBuyMarketLocationId = id.Value;
+        }
+        _ = LoadScannerAsync();
+    }
+
+    partial void OnSelectedSellLocationChanged(string value)
+    {
+        var id = GetSelectedMarketId(value);
+        if (id.HasValue)
+        {
+            _settingsManager.UserSettings.FlipSellMarketLocationId = id.Value;
+        }
+        _ = LoadScannerAsync();
+    }
+
+    partial void OnSelectedSortModeChanged(string value)
+    {
+        _ = LoadScannerAsync();
+    }
+
+    [RelayCommand]
+    public Task RefreshScanner()
+    {
+        return LoadScannerAsync();
+    }
+
+    public async Task LoadScannerAsync()
+    {
+        if (IsLoading) return;
+        IsLoading = true;
+
+        try
+        {
+            var buyId = GetSelectedMarketId(SelectedBuyLocation);
+            var sellId = GetSelectedMarketId(SelectedSellLocation);
+            if (!buyId.HasValue || !sellId.HasValue)
+            {
+                Opportunities = [];
+                return;
+            }
+
+            var results = _marketArbitrageService.Compute(buyId.Value, sellId.Value) ?? [];
+
+            results = SelectedSortMode switch
+            {
+                "ROI %" => results.OrderByDescending(o => o.RoiPercent).ToList(),
+                _ => results.OrderByDescending(o => o.NetProfitSilver).ToList()
+            };
+
+            Opportunities = new ObservableCollection<ArbitrageOpportunity>(results);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 }
