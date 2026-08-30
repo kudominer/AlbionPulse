@@ -1,4 +1,4 @@
-﻿using AlbionDataAvalonia.DB;
+using AlbionDataAvalonia.DB;
 using AlbionDataAvalonia.Items.Services;
 using AlbionDataAvalonia.Locations;
 using AlbionDataAvalonia.Network.Models;
@@ -130,9 +130,10 @@ public class TradeService
 
     public async Task<int> CleanupTradesOlderThanAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)
     {
+        await LocalContext.DbWriteLock.WaitAsync(cancellationToken);
         try
         {
-            using var db = new LocalContext();
+            await using var db = new LocalContext();
             var trades = await db.Trades
                 .Where(x => !x.Deleted && x.DateTime < cutoffUtc)
                 .ToListAsync(cancellationToken);
@@ -152,15 +153,20 @@ public class TradeService
             Log.Error(e, e.Message);
             return 0;
         }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     private async Task AddTradeToDb(Trade trade)
     {
+        await LocalContext.DbWriteLock.WaitAsync();
         try
         {
             trade.HasPremium ??= _playerState.HasPremium;
 
-            using (var db = new LocalContext())
+            await using (var db = new LocalContext())
             {
                 await db.Trades.AddAsync(trade);
                 await db.SaveChangesAsync();
@@ -176,13 +182,18 @@ public class TradeService
         {
             Log.Error(e, e.Message);
         }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     public async Task DeleteTrade(Guid id)
     {
+        await LocalContext.DbWriteLock.WaitAsync();
         try
         {
-            using (var db = new LocalContext())
+            await using (var db = new LocalContext())
             {
                 var trade = await db.Trades.Where(x => x.Id == id).SingleOrDefaultAsync();
 
@@ -199,6 +210,10 @@ public class TradeService
         {
             Log.Error(e, e.Message);
         }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     public async Task<int> DeleteTradesAsync(IEnumerable<Guid> tradeIds, CancellationToken cancellationToken = default)
@@ -209,9 +224,10 @@ public class TradeService
             return 0;
         }
 
+        await LocalContext.DbWriteLock.WaitAsync(cancellationToken);
         try
         {
-            using var db = new LocalContext();
+            await using var db = new LocalContext();
             var trades = await db.Trades
                 .Where(x => !x.Deleted && ids.Contains(x.Id))
                 .ToListAsync(cancellationToken);
@@ -231,6 +247,10 @@ public class TradeService
             Log.Error(e, e.Message);
             return 0;
         }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     public async Task<int> UpdateTradeQualityLevelsAsync(IEnumerable<Guid> tradeIds, byte qualityLevel)
@@ -246,9 +266,10 @@ public class TradeService
             return 0;
         }
 
+        await LocalContext.DbWriteLock.WaitAsync();
         try
         {
-            using var db = new LocalContext();
+            await using var db = new LocalContext();
             var trades = await db.Trades
                 .Where(x => ids.Contains(x.Id))
                 .ToListAsync();
@@ -268,6 +289,10 @@ public class TradeService
             Log.Error(e, e.Message);
             return 0;
         }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     public async Task<int> UpdateTradePremiumStatusAsync(
@@ -281,9 +306,10 @@ public class TradeService
             return 0;
         }
 
+        await LocalContext.DbWriteLock.WaitAsync(cancellationToken);
         try
         {
-            using var db = new LocalContext();
+            await using var db = new LocalContext();
             var trades = await db.Trades
                 .Where(x => !x.Deleted
                     && x.Operation == TradeOperation.Sell
@@ -307,6 +333,10 @@ public class TradeService
         {
             Log.Error(e, e.Message);
             return 0;
+        }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
         }
     }
 

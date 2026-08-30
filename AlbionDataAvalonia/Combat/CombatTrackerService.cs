@@ -1,14 +1,18 @@
 using AlbionDataAvalonia.Combat.Models;
+using AlbionDataAvalonia.DB;
 using AlbionDataAvalonia.Party;
 using AlbionDataAvalonia.Party.Models;
 using AlbionDataAvalonia.Settings;
 using AlbionDataAvalonia.State;
+using Microsoft.EntityFrameworkCore;
 using Serilog;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace AlbionDataAvalonia.Combat;
 
@@ -37,21 +41,25 @@ public sealed class CombatTrackerService : IDisposable
     private static readonly TimeSpan GameTimeBackwardResetThreshold = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan GameTimeReceiveDriftResetThreshold = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan CombatEncounterIdleTimeout = TimeSpan.FromSeconds(7);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly object sync = new();
     private readonly Dictionary<string, CombatTrackedEntity> entitiesByKey = new();
     private readonly Dictionary<long, CombatTrackedEntity> entitiesByObjectId = new();
     private readonly Dictionary<Guid, CombatTrackedEntity> entitiesByGuid = new();
-    private readonly List<CombatEncounter> encounters = new();
+    private readonly List<CombatActiveEncounter> encounters = new();
     private readonly List<CombatPauseInterval> pauseIntervals = new();
     private readonly Dictionary<string, bool> combatStates = new();
     private readonly SettingsManager settingsManager;
     private readonly PartyTrackerService partyTracker;
     private readonly PlayerState playerState;
+    private readonly Timer checkpointTimer;
     private Timer? encounterIdleTimer;
 
+    private Guid activeSessionId = Guid.NewGuid();
+    private bool isDirty;
     private CombatTrackedEntity? localEntity;
-    private CombatEncounter? activeEncounter;
+    private CombatActiveEncounter? activeEncounter;
     private int nextEncounterNumber = 1;
     private long? anchorGameTimeMilliseconds;
     private DateTime? anchorUtc;
@@ -60,7 +68,6 @@ public sealed class CombatTrackerService : IDisposable
     private bool isDisabled;
     private bool isPaused;
     private bool startNewEncounterAfterPause;
-
     public event Action<CombatTrackerSnapshot>? SnapshotChanged;
 
     public CombatTrackerService(SettingsManager settingsManager, PartyTrackerService partyTracker, PlayerState playerState)
@@ -80,6 +87,9 @@ public sealed class CombatTrackerService : IDisposable
         {
             ApplyPartySnapshotCore(partyTracker.CurrentSnapshot);
         }
+
+        checkpointTimer = new Timer(OnCheckpointTimerElapsed, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+        _ = Task.Run(InitializeSessionRecoveryAsync);
     }
 
     public CombatTrackerSnapshot CurrentSnapshot
@@ -108,6 +118,7 @@ public sealed class CombatTrackerService : IDisposable
     {
         settingsManager.UserSettings.PropertyChanged -= OnUserSettingsPropertyChanged;
         partyTracker.SnapshotChanged -= OnPartySnapshotChanged;
+        checkpointTimer.Dispose();
         lock (sync)
         {
             StopEncounterIdleTimer();
@@ -204,6 +215,7 @@ public sealed class CombatTrackerService : IDisposable
 
             if (recorded || closedIdleEncounter)
             {
+                isDirty = true;
                 PruneUnreferencedEntitiesIfDue(receivedAtUtc);
                 snapshot = BuildSnapshot(receivedAtUtc);
             }
@@ -235,6 +247,7 @@ public sealed class CombatTrackerService : IDisposable
 
             if (recorded || closedIdleEncounter)
             {
+                isDirty = true;
                 PruneUnreferencedEntitiesIfDue(receivedAtUtc);
                 snapshot = BuildSnapshot(receivedAtUtc);
             }
@@ -290,6 +303,7 @@ public sealed class CombatTrackerService : IDisposable
 
             if (recordedAny || closedIdleEncounter)
             {
+                isDirty = true;
                 PruneUnreferencedEntitiesIfDue(receivedAtUtc);
                 snapshot = BuildSnapshot(receivedAtUtc);
             }
@@ -332,6 +346,7 @@ public sealed class CombatTrackerService : IDisposable
             }
 
             snapshot = BuildSnapshot(nowUtc);
+            SaveCheckpointInBackground(nowUtc, forceImmediate: true);
         }
 
         if (snapshot is not null)
@@ -412,8 +427,10 @@ public sealed class CombatTrackerService : IDisposable
     public void Reset()
     {
         CombatTrackerSnapshot snapshot;
+        Guid previousSessionId;
         lock (sync)
         {
+            previousSessionId = activeSessionId;
             var nowUtc = DateTime.UtcNow;
             if (isDisabled)
             {
@@ -428,9 +445,11 @@ public sealed class CombatTrackerService : IDisposable
                 }
             }
 
+            activeSessionId = Guid.NewGuid();
             snapshot = BuildSnapshot(nowUtc);
         }
 
+        CloseSessionInBackground(previousSessionId);
         SnapshotChanged?.Invoke(snapshot);
     }
 
@@ -685,7 +704,7 @@ public sealed class CombatTrackerService : IDisposable
         return currentAnchorUtc.AddMilliseconds(gameTimeMilliseconds - currentAnchorGameTimeMilliseconds);
     }
 
-    private CombatEncounter EnsureEncounterForMetricEvent(DateTime eventUtc, DateTime receivedAtUtc, DateTime? idleResetAtUtcForNewEncounter)
+    private CombatActiveEncounter EnsureEncounterForMetricEvent(DateTime eventUtc, DateTime receivedAtUtc, DateTime? idleResetAtUtcForNewEncounter)
     {
         if (activeEncounter is not null)
         {
@@ -715,7 +734,7 @@ public sealed class CombatTrackerService : IDisposable
         return StartActiveEncounter(eventUtc, idleResetAtUtcForNewEncounter);
     }
 
-    private CombatEncounter EnsureEncounterForHealthEvent(
+    private CombatActiveEncounter EnsureEncounterForHealthEvent(
         CombatTrackedEntity source,
         CombatTrackedEntity target,
         DateTime eventUtc,
@@ -751,7 +770,7 @@ public sealed class CombatTrackerService : IDisposable
         return StartActiveEncounter(eventUtc, receivedAtUtc);
     }
 
-    private CombatEncounter? TryGetAttachableEncounterForMetricEvent(DateTime eventUtc, DateTime receivedAtUtc)
+    private CombatActiveEncounter? TryGetAttachableEncounterForMetricEvent(DateTime eventUtc, DateTime receivedAtUtc)
     {
         if (activeEncounter is not null)
         {
@@ -783,7 +802,7 @@ public sealed class CombatTrackerService : IDisposable
         return latestEncounter;
     }
 
-    private CombatEncounter StartActiveEncounter(DateTime startedAtUtc, DateTime? idleResetAtUtc = null)
+    private CombatActiveEncounter StartActiveEncounter(DateTime startedAtUtc, DateTime? idleResetAtUtc = null)
     {
         if (activeEncounter is not null)
         {
@@ -791,7 +810,7 @@ public sealed class CombatTrackerService : IDisposable
         }
 
         var encounterNumber = nextEncounterNumber++;
-        activeEncounter = new CombatEncounter(
+        activeEncounter = new CombatActiveEncounter(
             $"encounter:{encounterNumber}",
             encounterNumber,
             playerState.Location.FriendlyName,
@@ -815,6 +834,7 @@ public sealed class CombatTrackerService : IDisposable
         activeEncounter.EndedAtUtc = endedAtUtc;
         activeEncounter = null;
         StopEncounterIdleTimer();
+        SaveCheckpointInBackground(endedAtUtc, forceImmediate: true);
     }
 
     private void StartPauseInterval(DateTime startedAtUtc)
@@ -845,7 +865,7 @@ public sealed class CombatTrackerService : IDisposable
             : endedAtUtc;
     }
 
-    private void ScheduleEncounterIdleTimer(CombatEncounter encounter)
+    private void ScheduleEncounterIdleTimer(CombatActiveEncounter encounter)
     {
         if (!ReferenceEquals(encounter, activeEncounter) || !encounter.IsActive)
         {
@@ -1075,7 +1095,7 @@ public sealed class CombatTrackerService : IDisposable
         }
     }
 
-    private CombatTimeBucket GetBucket(CombatEncounter encounter, DateTime receivedAtUtc)
+    private CombatTimeBucket GetBucket(CombatActiveEncounter encounter, DateTime receivedAtUtc)
     {
         var elapsed = receivedAtUtc - encounter.StartedAtUtc;
         if (elapsed < TimeSpan.Zero)
@@ -1112,7 +1132,7 @@ public sealed class CombatTrackerService : IDisposable
         return false;
     }
 
-    private static bool EncounterHasParticipant(CombatEncounter encounter, string entityKey)
+    private static bool EncounterHasParticipant(CombatActiveEncounter encounter, string entityKey)
     {
         return encounter.Buckets.Any(bucket => bucket.PlayerTotals.ContainsKey(entityKey));
     }
@@ -1152,7 +1172,7 @@ public sealed class CombatTrackerService : IDisposable
             pauseIntervalSnapshots);
     }
 
-    private CombatEncounterSnapshot BuildEncounterSnapshot(CombatEncounter encounter, DateTime nowUtc)
+    private CombatEncounterSnapshot BuildEncounterSnapshot(CombatActiveEncounter encounter, DateTime nowUtc)
     {
         var elapsed = (encounter.EndedAtUtc ?? nowUtc) - encounter.StartedAtUtc;
         if (elapsed < TimeSpan.Zero)
@@ -1346,10 +1366,17 @@ public sealed class CombatTrackerService : IDisposable
             : "Mob";
     }
 
-    private sealed class CombatEncounter
+    private sealed class CombatActiveEncounter
     {
-        public CombatEncounter(string encounterKey, int encounterNumber, string locationName, DateTime startedAtUtc, DateTime idleResetAtUtc)
+        public CombatActiveEncounter(
+            string encounterKey,
+            int encounterNumber,
+            string locationName,
+            DateTime startedAtUtc,
+            DateTime idleResetAtUtc,
+            Guid? id = null)
         {
+            Id = id ?? Guid.NewGuid();
             EncounterKey = encounterKey;
             EncounterNumber = encounterNumber;
             LocationName = locationName;
@@ -1357,6 +1384,7 @@ public sealed class CombatTrackerService : IDisposable
             LastIdleResetAtUtc = idleResetAtUtc;
         }
 
+        public Guid Id { get; }
         public string EncounterKey { get; }
         public int EncounterNumber { get; }
         public string LocationName { get; }
@@ -1401,4 +1429,516 @@ public sealed class CombatTrackerService : IDisposable
         Player,
         Mob
     }
+
+    private void OnCheckpointTimerElapsed(object? state)
+    {
+        var shouldSave = false;
+        var nowUtc = DateTime.UtcNow;
+        lock (sync)
+        {
+            if (isDirty && !isDisabled)
+            {
+                isDirty = false;
+                shouldSave = true;
+            }
+        }
+
+        if (shouldSave)
+        {
+            SaveCheckpointInBackground(nowUtc);
+        }
+    }
+
+    private CombatSessionCheckpointData? BuildCheckpointDataCore(DateTime nowUtc)
+    {
+        var encounterDataList = new List<CombatEncounterCheckpointData>();
+        foreach (var enc in encounters)
+        {
+            var encSnapshot = BuildEncounterSnapshot(enc, nowUtc);
+            var playersJson = JsonSerializer.Serialize(encSnapshot.Players, JsonOptions);
+            var timeBucketsJson = JsonSerializer.Serialize(encSnapshot.TimeBuckets, JsonOptions);
+            encounterDataList.Add(new CombatEncounterCheckpointData(
+                enc.Id,
+                enc.EncounterKey,
+                enc.EncounterNumber,
+                enc.LocationName,
+                enc.StartedAtUtc,
+                enc.EndedAtUtc,
+                encSnapshot.Elapsed,
+                enc.IsActive,
+                encSnapshot.TotalDamageDealt,
+                encSnapshot.TotalDamageReceived,
+                encSnapshot.TotalHealingDone,
+                encSnapshot.TotalHealingReceived,
+                encSnapshot.TotalFameGained,
+                encSnapshot.TotalSilverGained,
+                playersJson,
+                timeBucketsJson));
+        }
+
+        var startedAtUtc = encounters.Count > 0
+            ? encounters.Min(x => x.StartedAtUtc)
+            : nowUtc;
+
+        var entityCheckpoints = entitiesByKey.Values
+            .Select(e => new CombatTrackedEntityCheckpoint(
+                e.EntityKey,
+                e.ObjectId,
+                e.Guid,
+                e.Name,
+                GetEntityRole(e),
+                e.IsPartyMember,
+                e.IsLocalPlayer,
+                e.LastSeenAtUtc))
+            .ToList();
+
+        var pauseSnapshots = pauseIntervals
+            .Select(p => new CombatPauseIntervalSnapshot(p.StartedAtUtc, p.EndedAtUtc))
+            .ToList();
+
+        var payload = new CombatSessionCheckpointPayload(
+            entityCheckpoints,
+            pauseSnapshots,
+            anchorGameTimeMilliseconds,
+            anchorUtc,
+            anchorFromTimeSync,
+            nextEncounterNumber);
+
+        var payloadJson = JsonSerializer.Serialize(payload, JsonOptions);
+
+        var totalDamageDealt = encounterDataList.Sum(x => x.TotalDamageDealt);
+        var totalDamageReceived = encounterDataList.Sum(x => x.TotalDamageReceived);
+        var totalHealingDone = encounterDataList.Sum(x => x.TotalHealingDone);
+        var totalHealingReceived = encounterDataList.Sum(x => x.TotalHealingReceived);
+        var totalFameGained = encounterDataList.Sum(x => x.TotalFameGained);
+        var totalSilverGained = encounterDataList.Sum(x => x.TotalSilverGained);
+
+        return new CombatSessionCheckpointData(
+            activeSessionId,
+            startedAtUtc,
+            activeEncounter is null ? nowUtc : null,
+            nowUtc,
+            nowUtc,
+            activeEncounter is not null ? (nowUtc - startedAtUtc) : TimeSpan.Zero,
+            !isDisabled,
+            isPaused,
+            playerState.AlbionServer?.Id,
+            !string.IsNullOrWhiteSpace(playerState.PlayerName) ? playerState.PlayerName : (localEntity?.Name ?? string.Empty),
+            playerState.Location.FriendlyName,
+            totalDamageDealt,
+            totalDamageReceived,
+            totalHealingDone,
+            totalHealingReceived,
+            totalFameGained,
+            totalSilverGained,
+            payloadJson,
+            encounterDataList);
+    }
+
+    private void SaveCheckpointInBackground(DateTime nowUtc, bool forceImmediate = false)
+    {
+        CombatSessionCheckpointData? checkpointData;
+        lock (sync)
+        {
+            if (isDisabled)
+            {
+                return;
+            }
+
+            checkpointData = BuildCheckpointDataCore(nowUtc);
+        }
+
+        if (checkpointData is null)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            await LocalContext.DbWriteLock.WaitAsync();
+            try
+            {
+                await using var db = new LocalContext();
+                var session = await db.CombatSessions
+                    .Include(s => s.Encounters)
+                    .FirstOrDefaultAsync(s => s.Id == checkpointData.SessionId);
+
+                if (session is null)
+                {
+                    session = new CombatSession
+                    {
+                        Id = checkpointData.SessionId,
+                        StartedAtUtc = checkpointData.StartedAtUtc,
+                        EndedAtUtc = checkpointData.EndedAtUtc,
+                        LastActivityAtUtc = checkpointData.LastActivityAtUtc,
+                        UpdatedAtUtc = checkpointData.UpdatedAtUtc,
+                        ElapsedSeconds = (long)checkpointData.Elapsed.TotalSeconds,
+                        IsActive = checkpointData.IsActive,
+                        IsPaused = checkpointData.IsPaused,
+                        ServerId = checkpointData.ServerId,
+                        PlayerName = checkpointData.PlayerName,
+                        LocationName = checkpointData.LocationName,
+                        TotalDamageDealt = checkpointData.TotalDamageDealt,
+                        TotalDamageReceived = checkpointData.TotalDamageReceived,
+                        TotalHealingDone = checkpointData.TotalHealingDone,
+                        TotalHealingReceived = checkpointData.TotalHealingReceived,
+                        TotalFameGained = checkpointData.TotalFameGained,
+                        TotalSilverGained = checkpointData.TotalSilverGained,
+                        CheckpointPayloadJson = checkpointData.PayloadJson
+                    };
+
+                    foreach (var encData in checkpointData.Encounters)
+                    {
+                        session.Encounters.Add(new CombatEncounter
+                        {
+                            Id = encData.Id,
+                            SessionId = checkpointData.SessionId,
+                            EncounterKey = encData.EncounterKey,
+                            EncounterNumber = encData.EncounterNumber,
+                            LocationName = encData.LocationName,
+                            StartedAtUtc = encData.StartedAtUtc,
+                            EndedAtUtc = encData.EndedAtUtc,
+                            ElapsedSeconds = (long)encData.Elapsed.TotalSeconds,
+                            IsActive = encData.IsActive,
+                            TotalDamageDealt = encData.TotalDamageDealt,
+                            TotalDamageReceived = encData.TotalDamageReceived,
+                            TotalHealingDone = encData.TotalHealingDone,
+                            TotalHealingReceived = encData.TotalHealingReceived,
+                            TotalFameGained = encData.TotalFameGained,
+                            TotalSilverGained = encData.TotalSilverGained,
+                            PlayersJson = encData.PlayersJson,
+                            TimeBucketsJson = encData.TimeBucketsJson
+                        });
+                    }
+
+                    await db.CombatSessions.AddAsync(session);
+                }
+                else
+                {
+                    session.StartedAtUtc = checkpointData.StartedAtUtc;
+                    session.EndedAtUtc = checkpointData.EndedAtUtc;
+                    session.LastActivityAtUtc = checkpointData.LastActivityAtUtc;
+                    session.UpdatedAtUtc = checkpointData.UpdatedAtUtc;
+                    session.ElapsedSeconds = (long)checkpointData.Elapsed.TotalSeconds;
+                    session.IsActive = checkpointData.IsActive;
+                    session.IsPaused = checkpointData.IsPaused;
+                    session.ServerId = checkpointData.ServerId;
+                    session.PlayerName = checkpointData.PlayerName;
+                    session.LocationName = checkpointData.LocationName;
+                    session.TotalDamageDealt = checkpointData.TotalDamageDealt;
+                    session.TotalDamageReceived = checkpointData.TotalDamageReceived;
+                    session.TotalHealingDone = checkpointData.TotalHealingDone;
+                    session.TotalHealingReceived = checkpointData.TotalHealingReceived;
+                    session.TotalFameGained = checkpointData.TotalFameGained;
+                    session.TotalSilverGained = checkpointData.TotalSilverGained;
+                    session.CheckpointPayloadJson = checkpointData.PayloadJson;
+
+                    var existingEncounters = session.Encounters.ToDictionary(e => e.EncounterKey);
+                    foreach (var encData in checkpointData.Encounters)
+                    {
+                        if (existingEncounters.TryGetValue(encData.EncounterKey, out var existingEnc))
+                        {
+                            existingEnc.LocationName = encData.LocationName;
+                            existingEnc.StartedAtUtc = encData.StartedAtUtc;
+                            existingEnc.EndedAtUtc = encData.EndedAtUtc;
+                            existingEnc.ElapsedSeconds = (long)encData.Elapsed.TotalSeconds;
+                            existingEnc.IsActive = encData.IsActive;
+                            existingEnc.TotalDamageDealt = encData.TotalDamageDealt;
+                            existingEnc.TotalDamageReceived = encData.TotalDamageReceived;
+                            existingEnc.TotalHealingDone = encData.TotalHealingDone;
+                            existingEnc.TotalHealingReceived = encData.TotalHealingReceived;
+                            existingEnc.TotalFameGained = encData.TotalFameGained;
+                            existingEnc.TotalSilverGained = encData.TotalSilverGained;
+                            existingEnc.PlayersJson = encData.PlayersJson;
+                            existingEnc.TimeBucketsJson = encData.TimeBucketsJson;
+                        }
+                        else
+                        {
+                            session.Encounters.Add(new CombatEncounter
+                            {
+                                Id = encData.Id,
+                                SessionId = checkpointData.SessionId,
+                                EncounterKey = encData.EncounterKey,
+                                EncounterNumber = encData.EncounterNumber,
+                                LocationName = encData.LocationName,
+                                StartedAtUtc = encData.StartedAtUtc,
+                                EndedAtUtc = encData.EndedAtUtc,
+                                ElapsedSeconds = (long)encData.Elapsed.TotalSeconds,
+                                IsActive = encData.IsActive,
+                                TotalDamageDealt = encData.TotalDamageDealt,
+                                TotalDamageReceived = encData.TotalDamageReceived,
+                                TotalHealingDone = encData.TotalHealingDone,
+                                TotalHealingReceived = encData.TotalHealingReceived,
+                                TotalFameGained = encData.TotalFameGained,
+                                TotalSilverGained = encData.TotalSilverGained,
+                                PlayersJson = encData.PlayersJson,
+                                TimeBucketsJson = encData.TimeBucketsJson
+                            });
+                        }
+                    }
+                }
+
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Failed to persist combat tracker checkpoint. SessionId={SessionId}", checkpointData.SessionId);
+            }
+            finally
+            {
+                LocalContext.DbWriteLock.Release();
+            }
+        });
+    }
+
+    private void CloseSessionInBackground(Guid sessionId)
+    {
+        _ = Task.Run(async () =>
+        {
+            await LocalContext.DbWriteLock.WaitAsync();
+            try
+            {
+                await using var db = new LocalContext();
+                var session = await db.CombatSessions.FirstOrDefaultAsync(s => s.Id == sessionId);
+                if (session is not null)
+                {
+                    session.IsActive = false;
+                    session.EndedAtUtc = DateTime.UtcNow;
+                    session.UpdatedAtUtc = DateTime.UtcNow;
+                    await db.SaveChangesAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Failed to close combat session {SessionId} in SQLite.", sessionId);
+            }
+            finally
+            {
+                LocalContext.DbWriteLock.Release();
+            }
+        });
+    }
+
+    public async Task InitializeSessionRecoveryAsync()
+    {
+        if (isDisabled)
+        {
+            return;
+        }
+
+        try
+        {
+            await LocalContext.DbWriteLock.WaitAsync();
+            CombatSession? session;
+            try
+            {
+                await using var db = new LocalContext();
+                session = await db.CombatSessions
+                    .Include(s => s.Encounters)
+                    .Where(s => s.IsActive)
+                    .OrderByDescending(s => s.UpdatedAtUtc)
+                    .FirstOrDefaultAsync();
+
+                if (session is null)
+                {
+                    var cutoffUtc = DateTime.UtcNow.AddHours(-24);
+                    session = await db.CombatSessions
+                        .Include(s => s.Encounters)
+                        .Where(s => s.UpdatedAtUtc >= cutoffUtc && s.Encounters.Count > 0)
+                        .OrderByDescending(s => s.UpdatedAtUtc)
+                        .FirstOrDefaultAsync();
+                }
+            }
+            finally
+            {
+                LocalContext.DbWriteLock.Release();
+            }
+
+            if (session is null)
+            {
+                return;
+            }
+
+            CombatTrackerSnapshot? snapshot = null;
+            lock (sync)
+            {
+                if (isDisabled || encounters.Count > 0)
+                {
+                    return;
+                }
+
+                activeSessionId = session.Id;
+                if (!string.IsNullOrWhiteSpace(session.CheckpointPayloadJson))
+                {
+                    try
+                    {
+                        var payload = JsonSerializer.Deserialize<CombatSessionCheckpointPayload>(
+                            session.CheckpointPayloadJson,
+                            JsonOptions);
+                        if (payload is not null)
+                        {
+                            nextEncounterNumber = Math.Max(1, payload.NextEncounterNumber);
+                            anchorGameTimeMilliseconds = payload.AnchorGameTimeMilliseconds;
+                            anchorUtc = payload.AnchorUtc;
+                            anchorFromTimeSync = payload.AnchorFromTimeSync;
+
+                            pauseIntervals.Clear();
+                            foreach (var pause in payload.PauseIntervals)
+                            {
+                                var interval = new CombatPauseInterval(pause.StartedAtUtc)
+                                {
+                                    EndedAtUtc = pause.EndedAtUtc
+                                };
+                                pauseIntervals.Add(interval);
+                            }
+
+                            foreach (var entityCp in payload.Entities)
+                            {
+                                var kind = entityCp.Role == CombatEntityRole.Mob ? CombatEntityKind.Mob : CombatEntityKind.Player;
+                                var entity = AddOrUpdateEntity(entityCp.ObjectId, entityCp.Guid, entityCp.Name, kind);
+                                entity.IsPartyMember = entityCp.IsPartyMember;
+                                entity.IsLocalPlayer = entityCp.IsLocalPlayer;
+                                entity.LastSeenAtUtc = entityCp.LastSeenAtUtc;
+                                if (entityCp.IsLocalPlayer)
+                                {
+                                    localEntity = entity;
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning(ex, "Failed to deserialize combat session checkpoint payload.");
+                    }
+                }
+
+                encounters.Clear();
+                var nowUtc = DateTime.UtcNow;
+                foreach (var encEntity in session.Encounters.OrderBy(e => e.EncounterNumber))
+                {
+                    var activeEnc = new CombatActiveEncounter(
+                        encEntity.EncounterKey,
+                        encEntity.EncounterNumber,
+                        encEntity.LocationName,
+                        encEntity.StartedAtUtc,
+                        encEntity.EndedAtUtc ?? encEntity.StartedAtUtc,
+                        encEntity.Id)
+                    {
+                        EndedAtUtc = encEntity.EndedAtUtc,
+                        IsActive = encEntity.IsActive
+                    };
+
+                    if (!string.IsNullOrWhiteSpace(encEntity.TimeBucketsJson))
+                    {
+                        try
+                        {
+                            var bucketPoints = JsonSerializer.Deserialize<List<CombatTimeBucketPoint>>(
+                                encEntity.TimeBucketsJson,
+                                JsonOptions);
+                            if (bucketPoints is not null)
+                            {
+                                foreach (var point in bucketPoints)
+                                 {
+                                    var bucket = new CombatTimeBucket(point.Index, point.StartOffset, point.EndOffset);
+                                    bucket.AddFame(point.FameGained);
+                                    foreach (var p in point.PlayerTotals)
+                                    {
+                                        var totals = new CombatParticipantTotals
+                                        {
+                                            DamageDealt = p.DamageDealt,
+                                            DamageReceived = p.DamageReceived,
+                                            HealingDone = p.HealingDone,
+                                            HealingReceived = p.HealingReceived,
+                                            SilverGained = p.SilverGained
+                                        };
+                                        bucket.PlayerTotals[p.EntityKey] = totals;
+                                    }
+                                    activeEnc.Buckets.Add(bucket);
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warning(ex, "Failed to deserialize time buckets for encounter {EncounterKey}.", encEntity.EncounterKey);
+                        }
+                    }
+
+                    encounters.Add(activeEnc);
+
+                    if (activeEnc.IsActive)
+                    {
+                        if (nowUtc - activeEnc.LastIdleResetAtUtc > CombatEncounterIdleTimeout)
+                        {
+                            activeEnc.IsActive = false;
+                            activeEnc.EndedAtUtc = activeEnc.LastIdleResetAtUtc + CombatEncounterIdleTimeout;
+                        }
+                        else
+                        {
+                            activeEncounter = activeEnc;
+                            ScheduleEncounterIdleTimer(activeEnc);
+                        }
+                    }
+                }
+
+                if (encounters.Count > 0 && nextEncounterNumber <= encounters.Max(e => e.EncounterNumber))
+                {
+                    nextEncounterNumber = encounters.Max(e => e.EncounterNumber) + 1;
+                }
+
+                snapshot = BuildSnapshot(nowUtc);
+            }
+
+            if (snapshot is not null)
+            {
+                SnapshotChanged?.Invoke(snapshot);
+                Log.Information(
+                    "Recovered combat session {SessionId} with {EncounterCount} encounters from SQLite.",
+                    session.Id,
+                    session.Encounters.Count);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to recover combat session from SQLite.");
+        }
+    }
+
+    private sealed record CombatSessionCheckpointData(
+        Guid SessionId,
+        DateTime StartedAtUtc,
+        DateTime? EndedAtUtc,
+        DateTime LastActivityAtUtc,
+        DateTime UpdatedAtUtc,
+        TimeSpan Elapsed,
+        bool IsActive,
+        bool IsPaused,
+        int? ServerId,
+        string PlayerName,
+        string LocationName,
+        long TotalDamageDealt,
+        long TotalDamageReceived,
+        long TotalHealingDone,
+        long TotalHealingReceived,
+        long TotalFameGained,
+        long TotalSilverGained,
+        string PayloadJson,
+        List<CombatEncounterCheckpointData> Encounters);
+
+    private sealed record CombatEncounterCheckpointData(
+        Guid Id,
+        string EncounterKey,
+        int EncounterNumber,
+        string LocationName,
+        DateTime StartedAtUtc,
+        DateTime? EndedAtUtc,
+        TimeSpan Elapsed,
+        bool IsActive,
+        long TotalDamageDealt,
+        long TotalDamageReceived,
+        long TotalHealingDone,
+        long TotalHealingReceived,
+        long TotalFameGained,
+        long TotalSilverGained,
+        string PlayersJson,
+        string TimeBucketsJson);
 }

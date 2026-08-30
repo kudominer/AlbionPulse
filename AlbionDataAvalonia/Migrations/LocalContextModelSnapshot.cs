@@ -31,6 +31,143 @@ namespace AlbionDataAvalonia.Migrations
                     b.ToTable("UserAuth");
                 });
 
+            modelBuilder.Entity("AlbionDataAvalonia.Combat.Models.CombatEncounter", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ElapsedSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EncounterKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EncounterNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("EndedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LocationName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PlayersJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TimeBucketsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("TotalDamageDealt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalDamageReceived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalFameGained")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalHealingDone")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalHealingReceived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalSilverGained")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("StartedAtUtc");
+
+                    b.ToTable("CombatEncounters");
+                });
+
+            modelBuilder.Entity("AlbionDataAvalonia.Combat.Models.CombatSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CheckpointPayloadJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ElapsedSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("EndedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsPaused")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("LastActivityAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LocationName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PlayerName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ServerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("TotalDamageDealt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalDamageReceived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalFameGained")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalHealingDone")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalHealingReceived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TotalSilverGained")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("LastActivityAtUtc");
+
+                    b.HasIndex("StartedAtUtc");
+
+                    b.ToTable("CombatSessions");
+                });
+
             modelBuilder.Entity("AlbionDataAvalonia.Gathering.Models.GatheringCompletedSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -303,6 +440,91 @@ namespace AlbionDataAvalonia.Migrations
                     b.ToTable("LegendaryItemTraits");
                 });
 
+            modelBuilder.Entity("AlbionDataAvalonia.Loot.Models.LootItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("EstimatedMarketValue")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("ItemObjectId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ItemUniqueName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LocationId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LocationName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("PickedUpAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PlayerAllianceName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PlayerGuildName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PlayerName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Quality")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ServerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SourceAllianceName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceGuildName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SourceKind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SourceName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("TotalEstimatedMarketValue")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("WasPartyMemberAtPickup")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PickedUpAtUtc");
+
+                    b.HasIndex("PlayerName");
+
+                    b.ToTable("LootItems");
+                });
+
             modelBuilder.Entity("AlbionDataAvalonia.Network.Models.AlbionMail", b =>
                 {
                     b.Property<long>("Id")
@@ -430,6 +652,17 @@ namespace AlbionDataAvalonia.Migrations
                     b.ToTable("Trades");
                 });
 
+            modelBuilder.Entity("AlbionDataAvalonia.Combat.Models.CombatEncounter", b =>
+                {
+                    b.HasOne("AlbionDataAvalonia.Combat.Models.CombatSession", "Session")
+                        .WithMany("Encounters")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Session");
+                });
+
             modelBuilder.Entity("AlbionDataAvalonia.Gathering.Models.GatheringCompletedSessionItem", b =>
                 {
                     b.HasOne("AlbionDataAvalonia.Gathering.Models.GatheringCompletedSession", "Session")
@@ -450,6 +683,11 @@ namespace AlbionDataAvalonia.Migrations
                         .IsRequired();
 
                     b.Navigation("LegendaryItem");
+                });
+
+            modelBuilder.Entity("AlbionDataAvalonia.Combat.Models.CombatSession", b =>
+                {
+                    b.Navigation("Encounters");
                 });
 
             modelBuilder.Entity("AlbionDataAvalonia.Gathering.Models.GatheringCompletedSession", b =>

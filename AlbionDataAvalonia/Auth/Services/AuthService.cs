@@ -1,4 +1,4 @@
-﻿using AlbionDataAvalonia.Auth.Models;
+using AlbionDataAvalonia.Auth.Models;
 using AlbionDataAvalonia.DB;
 using AlbionDataAvalonia.Settings;
 using AlbionDataAvalonia.State;
@@ -22,7 +22,6 @@ namespace AlbionDataAvalonia.Auth.Services
     {
         private readonly PlayerState _playerState;
         private readonly SettingsManager _settingsManager;
-        private readonly LocalContext _dbContext;
 
         private FirebaseAuthResponse? _firebaseUser = null;
         private CancellationTokenSource? _refreshTokenCts;
@@ -45,7 +44,6 @@ namespace AlbionDataAvalonia.Auth.Services
         {
             _settingsManager = settingsManager;
             _playerState = playerState;
-            _dbContext = new LocalContext();
 
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
@@ -82,7 +80,8 @@ namespace AlbionDataAvalonia.Auth.Services
         {
             try
             {
-                var storedAuth = await _dbContext.UserAuth.FirstOrDefaultAsync(cancellationToken);
+                await using var db = new LocalContext();
+                var storedAuth = await db.UserAuth.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
                 if (storedAuth != null && !string.IsNullOrEmpty(storedAuth.RefreshToken))
                 {
                     Log.Debug($"Found stored refresh token for user: {storedAuth.UserId}");
@@ -160,21 +159,28 @@ namespace AlbionDataAvalonia.Auth.Services
 
         private async Task StoreRefreshToken(string userId, string refreshToken, CancellationToken cancellationToken = default)
         {
-            // Remove any existing tokens
-            var existingAuth = await _dbContext.UserAuth.FirstOrDefaultAsync(cancellationToken);
-            if (existingAuth != null)
+            await LocalContext.DbWriteLock.WaitAsync(cancellationToken);
+            try
             {
-                _dbContext.UserAuth.Remove(existingAuth);
-            }
+                await using var db = new LocalContext();
+                var existingAuths = await db.UserAuth.ToListAsync(cancellationToken);
+                if (existingAuths.Count > 0)
+                {
+                    db.UserAuth.RemoveRange(existingAuths);
+                }
 
-            // Store the new token
-            var userAuth = new UserAuth
+                var userAuth = new UserAuth
+                {
+                    UserId = userId,
+                    RefreshToken = refreshToken
+                };
+                await db.UserAuth.AddAsync(userAuth, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            finally
             {
-                UserId = userId,
-                RefreshToken = refreshToken
-            };
-            await _dbContext.UserAuth.AddAsync(userAuth);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+                LocalContext.DbWriteLock.Release();
+            }
         }
 
         public async Task SignInAsync(Action<Uri> authorizationReady, CancellationToken cancellationToken = default)
@@ -595,9 +601,21 @@ namespace AlbionDataAvalonia.Auth.Services
             _playerState.UploadToAfmOnly = false;
 
             // Clear the table
-            var userAuths = await _dbContext.UserAuth.ToListAsync();
-            _dbContext.UserAuth.RemoveRange(userAuths);
-            await _dbContext.SaveChangesAsync();
+            await LocalContext.DbWriteLock.WaitAsync();
+            try
+            {
+                await using var db = new LocalContext();
+                var userAuths = await db.UserAuth.ToListAsync();
+                if (userAuths.Count > 0)
+                {
+                    db.UserAuth.RemoveRange(userAuths);
+                    await db.SaveChangesAsync();
+                }
+            }
+            finally
+            {
+                LocalContext.DbWriteLock.Release();
+            }
             OnFirebaseUserChanged(_firebaseUser);
 
             Log.Information("User has been logged out.");
