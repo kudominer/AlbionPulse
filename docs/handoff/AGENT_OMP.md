@@ -1,69 +1,68 @@
-# 🤖 Agent Omp — Vòng 2: ⛔ Xóa hẳn mục "Uploads" khỏi giao diện Cài đặt (Compliance)
+# 🤖 Lệnh cho AGENT OMP — Tầng UI/UX
 
-> **Vai trò:** Bạn là **Omp** (Oh My Posh) — Agent phụ trách **UI/UX & Client** trong nhóm do **Leader+QC** điều phối (Claude Code).
-> **Worktree (nơi BẠN LÀM VIỆC):** `C:\Users\User\Documents\CODE\albionpulse-wt-omp` — branch `feature/agent-omp`.
-> **Đối tác song song:** Agy (Data Layer) — **đang làm Vòng 2 song song**: chặn toàn bộ luồng gửi dữ liệu ở tầng Network. Bạn không được chạm file Agy sở hữu (đặc biệt `Network/**` và `Settings/UserSettings.cs`) và ngược lại.
-> **Đọc kỹ `docs/handoff/RULES_OMP.md` + `docs/compliance.md` + mục Compliance trong `AGENTS.md` trước khi bắt đầu.**
-
----
-
-## 🎯 Nhiệm vụ Vòng 2 — RÀO CHẶN COMPLIANCE (quyết định chủ dự án: XÓA HẲN mục Uploads khỏi giao diện)
-
-Chủ dự án đã quyết định **tắt hoàn toàn chức năng "gửi dữ liệu lên"** và **giữ nguyên "tải về"**, và đã chốt xử lý giao diện theo phương án: **XÓA HẲN mục "Uploads"** khỏi màn hình Cài đặt.
-
-Công việc của bạn (phần giao diện) là **xóa toàn bộ giao diện liên quan đến upload** để không còn thứ gì khiến SBI (nhà phát hành Albion) nghi ngờ, và để người dùng (kể cả người ngoài) thấy rõ là **app không có chức năng gửi dữ liệu lên**.
-
-### Yêu cầu cụ thể (đọc kỹ):
-1. **Xóa toàn bộ `TabItem Header="Uploads"`** trong `AlbionDataAvalonia/Views/SettingsView.axaml` (bắt đầu dòng ~90 cho tới khi đóng `</TabItem>` của tab này). Tab này bao gồm: phần "Parallel uploads" + Slider `DesiredThreadCount`, và phần chia sẻ private uploads ("Add the people you want to share private uploads with…"). **Xoá sạch tab** vì tất cả đều thuộc chức năng gửi lên.
-2. Sau khi xoá, **kiểm tra binding bị mồ côi**: nếu `ViewModels/SettingsViewModel.cs` (hoặc class liên quan) có binding tới `UserSettings.DesiredThreadCount` / `MaxThreadCount` chỉ dùng riêng cho tab Uploads bị xoá — hãy làm sạch phần binding không còn nơi nào dùng nữa, miễn là **KHÔNG bể build**. Nếu `DesiredThreadCount`/`MaxThreadCount` còn được dùng ở chỗ khác (tab khác) thì **GIỮ NGUYÊN**, chỉ bỏ phần thuộc tab Uploads đã xoá.
-   > ⚠️ **Lưu ý ranh giới:** `UserSettings.cs` là file **của Agy** — bạn **KHÔNG** được sửa nó. Nếu việc xoá giao diện khiến `UserSettings.cs` có thuộc tính dư thừa (ví dụ `UploadSpecsToAfm`, `DesiredThreadCount`), bạn chỉ cần **nêu rõ trong báo cáo** để Leader/qua Agy xử lý — đừng tự xoá trong file đó.
-3. **Localization:** nếu có chuỗi nào trong `Strings.vi-VN.axaml` / `Strings.en-US.axaml` chỉ dùng cho mục Uploads bị xoá và không còn nơi nào tham chiếu — có thể dọn (tuỳ chọn), nhưng **bắt buộc** đảm bảo **không còn UI nào hiển thị từ khoá upload** và **cả 2 file luôn đồng bộ** (không để lệch giữa vi và en). Nếu không chắc chuỗi còn chỗ nào dùng, để nguyên và báo trong report.
-4. **Đừng huỷ tính năng khác:** chỉ xoá phần UI "Uploads". Các tab Cài đặt khác phải giữ nguyên hoạt động. Cấu hình `DesiredThreadCount` nếu còn dùng ở nơi khác thì không được làm hỏng.
-
-### Cảnh báo (đọc kỹ trước khi viết code):
-- Đây là **RÀO CHẶN COMPLIANCE** — chỉ xoá giao diện theo đúng phạm vi đã giao. **Tuyệt đối không** thêm nút/bảng "bật upload lại" hay "gửi dữ liệu".
-- **Không sửa** `Settings/UserSettings.cs`, `Network/**`, `DB/**` — những phần đó thuộc Agy / khác phạm vi.
-- Đảm bảo build **0 Error** sau khi xoá (bỏ binding thừa nếu cần, giữ sạch).
+**Vai trò:** Agent UI/UX.
+**Worktree:** `C:\Users\User\Documents\CODE\albionpulse-wt-omp` — nhánh `feature/agent-omp`.
+**Ngày:** 2026-08-30
 
 ---
 
-## 📁 Phạm vi tệp BẠN ĐƯỢC PHÉP sửa (chỉ chạm chính xác các tệp này)
+## 1. Nhiệm vụ (Task)
 
-- `AlbionDataAvalonia/Views/SettingsView.axaml` (xóa tab "Uploads")
-- `AlbionDataAvalonia/ViewModels/SettingsViewModel.cs` (dọn binding mồ côi của tab Uploads nếu có — giữ sạch, không bể build)
-- `AlbionDataAvalonia/Localization/Strings.vi-VN.axaml` + `Strings.en-US.axaml` (dọn chuỗi upload thừa, luôn đồng bộ 2 ngôn ngữ)
-- `docs/tasks/<YYYY-MM-DD>_compliance_off_uploads/` (báo cáo riêng của bạn)
+Thêm một **tab mới "Chợ / Scanner"** vào Tab Flip Maker — hiển thị bảng chợ giao dịch cross-market (arbitrage mua/bán) kiểu `albionfreemarket.com/flipper`.
 
-> ⛔ **TUYỆT ĐỐI KHÔNG sửa:** `AlbionDataAvalonia/Settings/UserSettings.cs`, `AlbionDataAvalonia/Network/**`, `DB/**`, `Combat/**`, `Loot/**`, `Gathering/**`, `Legendary/**`, `Auth/**`, `Migrations/**`, các `.csproj`, `docs/timeline.md`, `docs/handoff/**`.
+### Bối cảnh người dùng
+- Giữ nguyên TAB "Closed Flips" và "Open Flips" hiện có (dựa trên lịch sử giao dịch của user) — **KHÔNG phá**.
+- Thêm **tab thứ 3**: danh sách cơ hội arbitrage — mua giá rẻ ở 1 market (vd Black Market), bán giá cao ở 1 market khác (vd Caerleon Market).
+- Cập nhật: **cả tự động** khi dữ liệu market mới về **lẫn nút 🔄 Refresh** thủ công.
+- Sắp xếp theo **cả Lợi nhuận tuyệt đối lẫn ROI %** (user chọn qua ComboBox).
 
----
+### Ràng buộc TUYỆT ĐỐI
+- ⛔ KHÔNG bật lại upload/Post/Put. Chỉ hiển thị dữ liệu.
+- ✅ Dữ liệu nguồn: đã có sẵn từ service `MarketArbitrageService` (Agent Agy xây) — **bạn KHÔNG cần xử lý data**, chỉ bind UI.
 
-## 🔧 Lệnh build & kiểm tra
-```powershell
-C:\Users\User\.dotnet\dotnet.exe build -c Debug AlbionDataAvalonia.sln
-# Nếu file lock:
-powershell -Command "Stop-Process -Name AFMDataClient -Force -ErrorAction SilentlyContinue"
-```
-**Yêu cầu bắt buộc:** build phải đạt **0 Error** trước khi báo cáo.
+> **Ghi chú phụ thuộc:** Tab mới sẽ bind vào `MarketArbitrageService` + model `ArbitrageOpportunity` do **Agy** xây song song. Bạn code ViewModel/View dựa theo **đúng tên thuộc tính** trong spec bên dưới (Agy tuân theo cùng spec nên sẽ khớp). Build có thể lỗi tạm thời nếu chưa merge Agy — đó là OK; mục tiêu là code XAML/VM mạch lạc.
 
 ---
 
-## ✅ Checklist QC (Leader sẽ kiểm tra)
-- [ ] Tab "Uploads" (gồm cả phần chia sẻ private) đã bị **xoá hoàn toàn** khỏi `SettingsView.axaml`
-- [ ] Không còn UI nào trên màn hình Cài đặt liên quan đến gửi dữ liệu lên / upload
-- [ ] Không có binding nào bị mồ côi gây lỗi; build không vỡ
-- [ ] Chuỗi localization upload (nếu dọn) đồng bộ giữa `vi-VN` và `en-US`
-- [ ] Không đụng `UserSettings.cs` / `Network/**` / các file Agy sở hữu
-- [ ] Build **0 Error**
-- [ ] Báo cáo walkthrough đầy đủ (liệt kê phần nào đã xoá, binding nào đã dọn, có neo thuộc tính upload nào cần Agy xử lý không)
+## 2. Việc cụ thể của OMP (chỉ các file này — file-scope boundary)
+
+### a) `AlbionDataAvalonia/ViewModels/FlipProfitViewModel.cs`
+- **Không phá** logic Closed/Open Flips hiện có.
+- Thêm thuộc tính điều khiển tab thứ 3: `IsScannerTabSelected` (mặc định false), `[RelayCommand] SelectScannerTab`.
+- Thêm `[ObservableProperty] ObservableCollection<ArbitrageOpportunity> opportunities = [];` và `bool hasScannerData => Opportunities.Count > 0`.
+- Thêm bộ lọc location:
+  - `[ObservableProperty] ObservableCollection<string> buyLocationOptions`, `sellLocationOptions` — populate từ `AlbionLocations.GetMarketLocations()` (tên hiển thị, vd "Black Market", "Caerleon Market").
+  - `[ObservableProperty] string selectedBuyLocation`, `selectedSellLocation` — khi đổi → lưu `UserSettings` (`FlipBuyMarketLocationId` / `FlipSellMarketLocationId`) và reload.
+- Thêm sort: `[ObservableProperty] ObservableCollection<string> sortModeOptions = ["Lợi nhuận", "ROI %"]`, `selectedSortMode`.
+- Thêm `[RelayCommand] RefreshScannerCommand` → `LoadScannerAsync()`.
+- Phương thức `Task LoadScannerAsync()`: gọi `_marketArbitrageService.Compute(buyId, sellId)`, gán vào `Opportunities` (sắp theo `SelectedSortMode`: Profit → `NetProfitSilver` giảm dần; ROI → `RoiPercent` giảm dần), chạy trên UI thread.
+- **Tự động cập nhật:** subscribe `_tradeService.OnMarketOrdersChanged += () => Dispatcher.UIThread.Post(() => _ = LoadScannerAsync());` (trong constructor, giống cách `OnTradeAdded` đang được subscribe ở dòng ~75).
+- **Inject:** thêm `MarketArbitrageService` vào constructor (DI có sẵn).
+- Metric cards: `TotalOpportunities`, `BestNetProfitSilver`, `AvgRoiPercent` (tính từ Opportunities).
+
+### b) `AlbionDataAvalonia/Views/FlipProfitView.axaml`
+- **Không phá** 2 tab DataGrid hiện có.
+- Thêm nút tab thứ 3 cạnh 2 nút tab (style `TabBtn`/`TabBtn.Active` có sẵn) — text tiếng Việt `Choose_BuySell_BestProfit` hoặc `Flip_ScannerTab` (xem Localization bên dưới).
+- Phần `Grid.IsVisible="{Binding IsScannerTabSelected}"` chứa:
+  - Một DataGrid giống hệt khối Closed-flips (item image cột đầu, Slate style, `CurrencyFormatConverter`) với cột: Item (image + name), Quality, Buy Location, Sell Location, Buy Price (converter), Sell Price (converter), Net Profit (green, signed), ROI % (gold), Amount.
+  - Bộ lọc phía trên: ComboBox Buy Location, ComboBox Sell Location, ComboBox sort mode, nút 🔄 Refresh (`RefreshScannerCommand`).
+  - Empty state riêng (giống khối `Flip_NoData`).
+
+### c) Localization `AlbionDataAvalonia/Localization/Strings.vi-VN.axaml` và `Strings.en-US.axaml`
+- Thêm key (dùng `DynamicResource` trong XAML):
+  - `Flip_ScannerTab`: "Quét chợ" / "Market Scanner"
+  - `Flip_ScannerDesc`: "Cơ hội mua rẻ — bán đắt giữa 2 chợ" / "Buy low — sell high across markets"
+  - `Flip_BuyLocation` / `Flip_SellLocation`, `Flip_SortBy`, `Flip_NetProfit`, `Flip_NoDataScanner`, `Flip_ChooseBuySell`, v.v. đủ cho cột + nhãn.
+- Tham khảo cách các key `Flip_*` hiện có đang được định nghĩa trong 2 file này để giữ đúng format.
 
 ---
 
-## 📤 Bàn giao / Báo cáo (bắt buộc — trong thư mục của bạn)
-Tạo thư mục `docs/tasks/<YYYY-MM-DD>_compliance_off_uploads/` và ghi **2 file**:
-1. `01_plan.md` — kế hoạch triển khai (phát hiện → giải pháp → thay đổi)
-2. `03_walkthrough.md` — **báo cáo nghiệm thu**: làm gì, file nào đổi, phần nào đã xoá/dọn, bằng chứng build, checklist, và phần "bàn giao cho Agy" nếu có thuộc tính upload trong `UserSettings.cs` cần Agy dọn.
+## 3. Phạm vi NGHIÊM CẤM chạm
+- ❌ `TradeService.cs`, `MarketArbitrageService.cs`, `ArbitrageOpportunity.cs`, `UserSettings.cs`, `App.axaml.cs` → **thuộc Agy**.
+- ❌ `docs/timeline.md`, `docs/handoff/**` → **thuộc Leader**.
+- ❌ Không bật lại upload.
 
-**⛔ QUY TẮC:** KHÔNG sửa `docs/timeline.md` (tài sản của Leader — chỉ Leader mới được viết timeline). Báo cáo chỉ ghi trong thư mục `docs/tasks/` của bạn.
-
-**Cuối cùng:** commit bằng tiếng Việt lên branch `feature/agent-omp` (KHÔNG push lên master). Chỉ commit trong worktree của bạn.
+## 4. Báo cáo
+- Thư mục `docs/tasks/2026-08-30_flip_market_scanner_ui/` với `01_plan.md`, `02_task.md`, `03_walkthrough.md`. KHÔNG ghi timeline.
+- Commit tiếng Việt trên nhánh `feature/agent-omp`.
+- Build kiểm tra: `C:\Users\User\.dotnet\dotnet.exe build -c Debug AlbionDataAvalonia.sln` — **0 Error** (nếu file lock: `powershell -Command "Stop-Process -Name AFMDataClient -Force -ErrorAction SilentlyContinue"`).
