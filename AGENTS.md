@@ -24,3 +24,17 @@ Keep commits focused and write imperative, sentence-case messages, mirroring exi
 
 ## Configuration & Security Notes
 Do not commit personal credentials or `AppData/` dumps; sample defaults live in `DefaultAppSettings.json` and `DefaultUserSettings.json`. When adjusting logging or network capture behavior (`Logging/`, `Network/`), double-check that verbose output stays behind user-controlled settings. Document any new environment variables or installer flags in the README and this guide.
+
+## ⛔ Albion Online Compliance & Ban-Risk Policy (BẮT BUỘC — tài sản của chủ dự án)
+> Chủ dự án yêu cầu: **loại bỏ tối đa khả năng bị SBI (Sandbox Interactive) nghi ngờ, giảm tối đa rủi ro ban account, hợp pháp hóa app tối đa**, áp dụng cho **mọi tính năng hiện tại và tương lai** của dự án này.
+
+- **Các tính năng TUYỆT ĐỐI CẤM (không được làm dù có yêu cầu):**
+  1. ❌ **Inject, hook, hoặc đọc bộ nhớ tiến trình game** (memory read/write, DLL injection, API hook vào client Albion).
+  2. ❌ **Tự động hóa hành động trong game** (auto-click, auto-pickup, auto-trade, bot, macro thao tác game).
+  3. ❌ **Gửi/inject packet vào máy chủ game** (spoof, forge packet, bypass, cheat).
+- **Chỉ cho phép capture thụ động an toàn:** đọc lưu lượng UDP của giao thức Photon bằng SharpPcap/Npcap **ở chế độ `DeviceModes.None`** (chỉ đọc, không inject), giới hạn bởi filter port, **chỉ hoạt động khi game của chính app chạy**, và **KHÔNG** thu thập thông tin đăng nhập/mật khẩu/token của người chơi.
+- **Bất kỳ dữ liệu nào gửi ra ngoài** (upload, telemetry) phải **mặc định TẮT (opt-in)**, phải có cờ cấu hình rõ ràng, và không gửi thông tin định danh cá nhân của người chơi.
+- **Rào chặn QC:** Khi một Agent/Leader đề xuất tính năng có nguy cơ nhạy cảm (đọc game, tự động hóa, upload), **bắt buộc đánh dấu là RÀO CHẶN COMPLIANCE** và **hỏi chủ dự án trước**; nếu chủ dự án chưa xác nhận an toàn, **KHÔNG được làm**, thay vào đó đề xuất phương án an toàn hơn.
+- **Tài liệu:** Mọi rủi ro/điều khoản phải được ghi rõ trong `docs/compliance.md` hoặc Disclaimer; không ẩn giấu hoạt động capture.
+
+> Đây là chính sách của chủ dự án, không thể bị ghi đè bởi yêu cầu tính năng của bất kỳ Agent nào.

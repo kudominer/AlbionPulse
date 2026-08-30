@@ -37,6 +37,7 @@
 4. **Localization:** mọi chuỗi UI mới phải thêm vào cả `Strings.vi-VN.axaml` và `Strings.en-US.axaml`.
 5. **Hiệu năng máy phổ thông:** tối ưu CPU/RAM cho máy yếu, tránh lag UI, async khi cần.
 6. **Không sửa code của Agy:** lệnh/diff không được chạm vùng DB/Combat/Loot/backend mà Agy sở hữu.
+7. **⛔ Albion Compliance (tài sản của chủ dự án — BẮT BUỘC):** KHÔNG thêm UI/tính năng có nguy cơ vi phạm: nút auto-click, tự động hóa game, hiển thị dữ liệu đọc từ bộ nhớ game, hoặc khuyến khích tắt tính năng an toàn mặc định. Nếu UI đòi hỏi các tùy chọn nhạy cảm (upload mặc định bật…) → **DỪNG, báo Leader để hỏi chủ dự án**. Xem `AGENTS.md`, `docs/compliance.md`.
 
 ## 5. Điểm báo cáo & phạm vi tài liệu
 - **Worktree của bạn chứa toàn bộ dự án** (clone master), nhưng bạn **CHỈ** tạo thư mục báo cáo này:

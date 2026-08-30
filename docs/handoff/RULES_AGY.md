@@ -35,6 +35,7 @@
 3. **DB:** ghi qua lock `LocalContext.DbWriteLock` (SemaphoreSlim 1,1) khi cần concurrent-safe; dùng short-lived `using var db = new LocalContext()`. Nếu thấy lỗi `database is locked` → vận dụng WAL/busy_timeout, báo Leader nếu cần mở rộng.
 4. **Hiệu năng máy phổ thông:** tối ưu CPU/RAM, tránh lặp vô hạn, tránh giữ DbContext lâu, tránh giữ lock lâu.
 5. **Không sửa code của Omp:** lệnh/diff không được chạm vùng UI/UX mà Omp sở hữu.
+6. **⛔ Albion Compliance (tài sản của chủ dự án — BẮT BUỘC):** KHÔNG bao giờ thực hiện inject/hook/đọc bộ nhớ game, auto-click/bot/macro thao tác game, hoặc gửi/inject packet vào máy chủ game. Chỉ capture thụ động `DeviceModes.None` + filter port, chạy khi game mở. Upload/telemetry phải opt-in (mặc định TẮT). Mọi tính năng nhạy cảm → **DỪNG, báo Leader để hỏi chủ dự án**; chưa xác nhận an toàn thì KHÔNG làm. Xem `AGENTS.md`, `docs/compliance.md`.
 
 ## 5. Điểm báo cáo & phạm vi tài liệu
 - **Worktree của bạn chứa toàn bộ dự án** (clone master), nhưng bạn **CHỈ** tạo thư mục báo cáo này:
