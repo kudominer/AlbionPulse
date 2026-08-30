@@ -1,4 +1,4 @@
-﻿namespace AlbionDataAvalonia.Settings;
+namespace AlbionDataAvalonia.Settings;
 
 using Serilog;
 using Serilog.Events;
@@ -196,17 +196,16 @@ public class UserSettings : INotifyPropertyChanged
         }
     }
 
-    private bool uploadSpecsToAfm = true;
+    private bool uploadSpecsToAfm = false;
     public bool UploadSpecsToAfm
     {
-        get => uploadSpecsToAfm;
+        get => false; // Khóa cứng TẮT theo chính sách Compliance của chủ dự án
         set
         {
-            if (uploadSpecsToAfm != value)
+            if (uploadSpecsToAfm != false)
             {
-                uploadSpecsToAfm = value;
+                uploadSpecsToAfm = false;
                 OnPropertyChanged(nameof(UploadSpecsToAfm));
-                Log.Information("Upload specs to AFM set to {UploadSpecsToAfm}", uploadSpecsToAfm);
             }
         }
     }
