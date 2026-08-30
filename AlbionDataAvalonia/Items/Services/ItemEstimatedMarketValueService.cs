@@ -21,6 +21,12 @@ public sealed class ItemEstimatedMarketValueService
 
     public event Action<IReadOnlyCollection<ItemEstimatedMarketValueKey>>? EstimatedMarketValuesChanged;
 
+    /// <summary>
+    /// Số lượng mục (server/item/quality) có giá trị ước tính thị trường đang được lưu trong bộ nhớ.
+    /// Không phụ thuộc trạng thái đăng nhập hoặc upload; chỉ phản ánh dữ liệu đã được thu thập từ game.
+    /// </summary>
+    public int Count => values.Count;
+
     public void Update(int serverId, int itemId, int quality, long normalEmv, long? blackMarketEmv = null)
     {
         UpdateMany(new[] { new ItemEstimatedMarketValueUpdate(serverId, itemId, quality, normalEmv, blackMarketEmv) });

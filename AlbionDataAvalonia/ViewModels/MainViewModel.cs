@@ -1,5 +1,6 @@
 ﻿using AlbionDataAvalonia.Auth.Models;
 using AlbionDataAvalonia.Auth.Services;
+using AlbionDataAvalonia.Items.Services;
 using AlbionDataAvalonia.Locations;
 using AlbionDataAvalonia.Network.Services;
 using AlbionDataAvalonia.Players;
@@ -16,6 +17,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Serilog;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -57,6 +59,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly Uploader _uploader;
     private readonly AuthService _authService;
     private readonly AlbionDataAvalonia.Launcher.GameLauncherService? _gameLauncherService;
+    private readonly ItemEstimatedMarketValueService _itemEstimatedMarketValues;
 
     [ObservableProperty]
     private bool isGameRunning;
@@ -316,7 +319,7 @@ public partial class MainViewModel : ViewModelBase
         SidebarStatusItems.Add(SidebarStatusItem.Ok("Ready", "Capture state looks ready."));
     }
 
-    public MainViewModel(NetworkListenerService networkListener, PlayerState playerState, PlayerIdentityService playerIdentityService, SettingsManager settingsManager, SettingsViewModel settingsViewModel, LogsViewModel logsViewModel, MailsViewModel mailsViewModel, TradesViewModel tradesViewModel, FlipProfitViewModel flipProfitViewModel, CombatViewModel combatViewModel, GatheringViewModel gatheringViewModel, LootViewModel lootViewModel, LegendaryViewModel legendaryViewModel, Uploader uploader, AuthService authService, AlbionDataAvalonia.Launcher.GameLauncherService? gameLauncherService = null)
+    public MainViewModel(NetworkListenerService networkListener, PlayerState playerState, PlayerIdentityService playerIdentityService, SettingsManager settingsManager, SettingsViewModel settingsViewModel, LogsViewModel logsViewModel, MailsViewModel mailsViewModel, TradesViewModel tradesViewModel, FlipProfitViewModel flipProfitViewModel, CombatViewModel combatViewModel, GatheringViewModel gatheringViewModel, LootViewModel lootViewModel, LegendaryViewModel legendaryViewModel, Uploader uploader, AuthService authService, ItemEstimatedMarketValueService itemEstimatedMarketValues, AlbionDataAvalonia.Launcher.GameLauncherService? gameLauncherService = null)
     {
         _playerState = playerState;
         _playerIdentityService = playerIdentityService;
@@ -333,6 +336,7 @@ public partial class MainViewModel : ViewModelBase
         _legendaryViewModel = legendaryViewModel;
         _uploader = uploader;
         _authService = authService;
+        _itemEstimatedMarketValues = itemEstimatedMarketValues;
         _gameLauncherService = gameLauncherService;
 
         if (_gameLauncherService != null)
@@ -372,6 +376,11 @@ public partial class MainViewModel : ViewModelBase
         _playerState.OnPrivateUploadStatsChanged += ApplyPrivateUploadStats;
         ApplyPublicUploadStats(_playerState.PublicUploadStats);
         ApplyPrivateUploadStats(_playerState.PrivateUploadStats);
+
+        // Đếm số item có giá ước tính thị trường trực tiếp từ cache dữ liệu game
+        // (không phụ thuộc trạng thái đăng nhập hay upload — tuân thủ chính sách upload-off).
+        _itemEstimatedMarketValues.EstimatedMarketValuesChanged += OnEstimatedMarketValuesChanged;
+        PrivateUploadedItemEstimatedMarketValuesCount = _itemEstimatedMarketValues.Count;
 
         _authService.FirebaseUserChanged += user =>
         {
@@ -497,6 +506,17 @@ public partial class MainViewModel : ViewModelBase
         PrivateUploadedGlobalMultipliersCount = stats.GlobalMultipliersCount;
         PrivateUploadedFestivitiesCount = stats.FestivitiesCount;
         PrivateUploadedItemEstimatedMarketValuesCount = stats.ItemEstimatedMarketValuesCount;
+    }
+
+    private void OnEstimatedMarketValuesChanged(IReadOnlyCollection<ItemEstimatedMarketValueKey> _)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => PrivateUploadedItemEstimatedMarketValuesCount = _itemEstimatedMarketValues.Count);
+            return;
+        }
+
+        PrivateUploadedItemEstimatedMarketValuesCount = _itemEstimatedMarketValues.Count;
     }
 
     private void UpdateState(object? sender, PlayerStateEventArgs e)
