@@ -108,7 +108,7 @@
 		<Grid
 			Margin="10,10,10,10"
 			ColumnDefinitions="*"
-			RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto">
+			RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto">
 			<!-- GAMING LAUNCHER HERO CARD -->
 			<Border Grid.Row="0" Margin="0,0,0,16" 
 					Background="{DynamicResource AFMCardBackground}"
@@ -352,7 +352,7 @@
 
 			<!-- EMPTY STATES / GUIDES -->
 			<Grid
-				Grid.Row="4"
+				Grid.Row="6"
 				Margin="0,10,0,10"
 				ColumnDefinitions="*"
 				IsVisible="{Binding ShowChangeCity}"
@@ -371,8 +371,7 @@
 			</Grid>
 
 			<Grid
-				Grid.Row="5"
-				Margin="0,10,0,10"
+				Grid.Row="7"
 				ColumnDefinitions="*"
 				IsVisible="{Binding ShowGetInGame}"
 				RowDefinitions="Auto, Auto">
@@ -471,7 +470,7 @@
 
 			<!--  PUBLIC DATA LINE  -->
 			<Border
-				Grid.Row="3"
+				Grid.Row="4"
 				Margin="0,10,0,10"
 				Classes="SectionCard"
 				IsVisible="{Binding ShowDataUi}">
@@ -549,7 +548,7 @@
 
 			<!--  PRIVATE DATA LINE  -->
 			<Border
-				Grid.Row="4"
+				Grid.Row="5"
 				Margin="0,10,0,10"
 				Classes="SectionCard"
 				IsVisible="{Binding ShowDataUi}">

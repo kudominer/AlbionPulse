@@ -102,6 +102,8 @@
     <x:String x:Key="Launcher_Browse">Browse...</x:String>
     <x:String x:Key="Launcher_AutoConnectSetting">Auto-connect and capture packets on game start</x:String>
     <x:String x:Key="Launcher_NotificationSetting">Show notifications when game is detected</x:String>
+    <x:String x:Key="Launcher_SettingsSection">Albion Online Smart Launcher Configuration</x:String>
+    <x:String x:Key="Launcher_GamePathWatermark">e.g., C:\Program Files\AlbionOnline\game\Albion-Online.exe</x:String>
 
     <!-- Flip Profit Analyzer -->
     <x:String x:Key="Flip_Title">Local Flip Profit Analyzer</x:String>

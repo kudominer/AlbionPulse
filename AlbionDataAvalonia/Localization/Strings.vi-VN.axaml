@@ -102,6 +102,8 @@
     <x:String x:Key="Launcher_Browse">Chọn file...</x:String>
     <x:String x:Key="Launcher_AutoConnectSetting">Tự động kết nối và bắt gói tin khi game mở</x:String>
     <x:String x:Key="Launcher_NotificationSetting">Hiển thị thông báo khi phát hiện game</x:String>
+    <x:String x:Key="Launcher_SettingsSection">Cấu hình Khởi chạy Albion Online (Smart Launcher)</x:String>
+    <x:String x:Key="Launcher_GamePathWatermark">Ví dụ: C:\Program Files\AlbionOnline\game\Albion-Online.exe</x:String>
 
     <!-- Flip Profit Analyzer -->
     <x:String x:Key="Flip_Title">Phân tích Lợi nhuận Flip (Local Flip Analyzer)</x:String>
