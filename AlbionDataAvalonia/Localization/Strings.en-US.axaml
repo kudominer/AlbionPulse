@@ -63,6 +63,9 @@
     <x:String x:Key="Dashboard_GameConnected">Connected to Albion Online</x:String>
     <x:String x:Key="Dashboard_PacketsReceived">Packets Received</x:String>
     <x:String x:Key="Dashboard_MarketOrders">Captured Market Orders</x:String>
+    <x:String x:Key="Dashboard_MarketOrdersCaptured">Captured Market Orders (local)</x:String>
+    <x:String x:Key="Dashboard_TotalOrders">Total Orders in Cache</x:String>
+    <x:String x:Key="Dashboard_Capturing">Capturing market data</x:String>
     <x:String x:Key="Dashboard_ActiveCharacter">Active Character</x:String>
     <x:String x:Key="Dashboard_CurrentZone">Current Zone</x:String>
     <x:String x:Key="Dashboard_MarketStats">Market Statistics</x:String>

@@ -164,7 +164,7 @@
 			</Border>
 
 
-			<!--  QUEUE LINE  -->
+			<!--  MARKET DATA LINE (offline — đếm từ cache chợ đã capture thụ động)  -->
 			<Grid Grid.Row="1"
 				Margin="0,10,0,20"
 				ColumnDefinitions="*, 200, 200, *"
@@ -176,11 +176,11 @@
 					VerticalAlignment="Top"
 					BorderBrush="{DynamicResource AFMCardBorder}"
 					BorderThickness="2"
-					Classes.RedBlink="{Binding RedBlinking}"
-					CornerRadius="4">
+					CornerRadius="4"
+					Classes.GreenBlink="{Binding IsCapturingMarketData}">
 					<Rectangle
-						Classes="Indicator Red"
-						Classes.RedBlink="{Binding RedBlinking}"
+						Classes="Indicator Green"
+						Classes.GreenBlink="{Binding IsCapturingMarketData}"
 						RadiusX="1"
 						RadiusY="1" />
 				</Border>
@@ -191,10 +191,10 @@
 					VerticalAlignment="Center">
 					<Label
 						HorizontalAlignment="Center"
-						Content="{Binding UploadQueueSize}"
+						Content="{Binding MarketOrderOfferCount, StringFormat=N0}"
 						FontSize="24"
 						FontWeight="Bold" />
-					<Label HorizontalAlignment="Center" Content="{DynamicResource Dashboard_QueueData}" Foreground="{DynamicResource AFMTextSecondary}" />
+					<Label HorizontalAlignment="Center" Content="{DynamicResource Dashboard_MarketOffers}" Foreground="{DynamicResource AFMTextSecondary}" />
 				</StackPanel>
 
 				<StackPanel
@@ -203,10 +203,10 @@
 					VerticalAlignment="Center">
 					<Label
 						HorizontalAlignment="Center"
-						Content="{Binding RunningTasksCount}"
+						Content="{Binding MarketOrderRequestCount, StringFormat=N0}"
 						FontSize="24"
 						FontWeight="Bold" />
-					<Label HorizontalAlignment="Center" Content="{DynamicResource Dashboard_RunningTasks}" Foreground="{DynamicResource AFMTextSecondary}" />
+					<Label HorizontalAlignment="Center" Content="{DynamicResource Dashboard_MarketRequests}" Foreground="{DynamicResource AFMTextSecondary}" />
 				</StackPanel>
 
 				<Border
@@ -216,11 +216,11 @@
 					VerticalAlignment="Top"
 					BorderBrush="{DynamicResource AFMCardBorder}"
 					BorderThickness="2"
-					Classes.GreenBlink="{Binding GreenBlinking}"
+					Classes.RedBlink="{Binding !IsCapturingMarketData}"
 					CornerRadius="4">
 					<Rectangle
-						Classes="Indicator Green"
-						Classes.GreenBlink="{Binding GreenBlinking}"
+						Classes="Indicator Red"
+						Classes.RedBlink="{Binding !IsCapturingMarketData}"
 						RadiusX="1"
 						RadiusY="1" />
 				</Border>
@@ -468,140 +468,32 @@
 				</Border>
 			</Grid>
 
-			<!--  PUBLIC DATA LINE  -->
+			<!--  THỐNG KÊ MARKET OFFLINE  -->
 			<Border
 				Grid.Row="4"
 				Margin="0,10,0,10"
 				Classes="SectionCard"
 				IsVisible="{Binding ShowDataUi}">
 				<StackPanel Spacing="8" HorizontalAlignment="Center">
-					<Label Classes="SectionTitle" Content="{DynamicResource Dashboard_PublicDataTitle}" />
+					<Label Classes="SectionTitle" Content="{DynamicResource Dashboard_MarketStats}" />
 
 					<WrapPanel HorizontalAlignment="Center" ItemsAlignment="Center">
-						<Border Classes="StatCard">
-							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Success}" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadSuccessCount, StringFormat=N0}" Foreground="{DynamicResource AFMProfitGreen}" />
-							</StackPanel>
-						</Border>
-						<Border Classes="StatCard">
-							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Failed}" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadFailedCount, StringFormat=N0}" Foreground="{DynamicResource AFMLossRed}" />
-							</StackPanel>
-						</Border>
-					</WrapPanel>
-
-					<WrapPanel HorizontalAlignment="Center" ItemsAlignment="Center">
-						<Border
-							Classes="StatCard"
-							Classes.DimmedUploadCard="{Binding UploadToAfmOnly}">
+						<Border Classes="StatCard PrivateOrdersCard">
 							<StackPanel Spacing="4">
 								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_MarketOffers}" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedMarketOffersCount, StringFormat=N0}" />
+								<TextBlock Classes="StatValue" Text="{Binding MarketOrderOfferCount, StringFormat=N0}" Foreground="{DynamicResource AFMProfitGreen}" />
 							</StackPanel>
 						</Border>
-						<Border
-							Classes="StatCard"
-							Classes.DimmedUploadCard="{Binding UploadToAfmOnly}">
+						<Border Classes="StatCard PrivateOrdersCard">
 							<StackPanel Spacing="4">
 								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_MarketRequests}" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedMarketRequestsCount, StringFormat=N0}" />
+								<TextBlock Classes="StatValue" Text="{Binding MarketOrderRequestCount, StringFormat=N0}" Foreground="{DynamicResource AFMAccentGold}" />
 							</StackPanel>
 						</Border>
 						<Border Classes="StatCard">
 							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_GoldHistories}" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedGoldHistoriesCount, StringFormat=N0}" Foreground="{DynamicResource AFMAccentGold}" />
-							</StackPanel>
-						</Border>
-					</WrapPanel>
-
-					<WrapPanel HorizontalAlignment="Center" ItemsAlignment="Center">
-						<Border Classes="StatCard CompactStatCard">
-							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_MonthlyHistories}" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedMonthlyHistoriesCount, StringFormat=N0}" />
-							</StackPanel>
-						</Border>
-						<Border Classes="StatCard CompactStatCard">
-							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_WeeklyHistories}" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedWeeklyHistoriesCount, StringFormat=N0}" />
-							</StackPanel>
-						</Border>
-						<Border Classes="StatCard CompactStatCard">
-							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_DailyHistories}" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedDailyHistoriesCount, StringFormat=N0}" />
-							</StackPanel>
-						</Border>
-						<Border Classes="StatCard CompactStatCard">
-							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_BanditEvents}" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedBanditEventsCount, StringFormat=N0}" />
-							</StackPanel>
-						</Border>
-					</WrapPanel>
-				</StackPanel>
-			</Border>
-
-			<!--  PRIVATE DATA LINE  -->
-			<Border
-				Grid.Row="5"
-				Margin="0,10,0,10"
-				Classes="SectionCard"
-				IsVisible="{Binding ShowDataUi}">
-				<StackPanel Spacing="8" HorizontalAlignment="Center">
-					<Label Classes="SectionTitle" Content="{DynamicResource Dashboard_PrivateDataTitle}" />
-
-					<WrapPanel HorizontalAlignment="Center" ItemsAlignment="Center">
-						<Border Classes="StatCard">
-							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Success}" />
-								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadSuccessCount, StringFormat=N0}" Foreground="{DynamicResource AFMProfitGreen}" />
-							</StackPanel>
-						</Border>
-						<Border Classes="StatCard">
-							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Failed}" />
-								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadFailedCount, StringFormat=N0}" Foreground="{DynamicResource AFMLossRed}" />
-							</StackPanel>
-						</Border>
-					</WrapPanel>
-
-					<WrapPanel HorizontalAlignment="Center" ItemsAlignment="Center">
-						<Border
-							Classes="StatCard PrivateOrdersCard"
-							Classes.PrivateFlipsGlow="{Binding UploadToAfmOnly}"
-							Classes.DimmedUploadCard="{Binding !UploadToAfmOnly}">
-							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_MarketOffers}" />
-								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedMarketOffersCount, StringFormat=N0}" />
-							</StackPanel>
-						</Border>
-						<Border
-							Classes="StatCard PrivateOrdersCard"
-							Classes.PrivateFlipsGlow="{Binding UploadToAfmOnly}"
-							Classes.DimmedUploadCard="{Binding !UploadToAfmOnly}">
-							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_MarketRequests}" />
-								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedMarketRequestsCount, StringFormat=N0}" />
-							</StackPanel>
-						</Border>
-					</WrapPanel>
-
-					<WrapPanel HorizontalAlignment="Center" ItemsAlignment="Center">
-						<Border Classes="StatCard CompactStatCard">
-							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Specs}" />
-								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedAchievementsCount, StringFormat=N0}" />
-							</StackPanel>
-						</Border>
-						<Border Classes="StatCard CompactStatCard">
-							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_GlobalMultipliers}" />
-								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedGlobalMultipliersCount, StringFormat=N0}" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_TotalOrders}" />
+								<TextBlock Classes="StatValue" Text="{Binding MarketOrderTotalCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
 						<Border Classes="StatCard CompactStatCard">
@@ -610,13 +502,15 @@
 								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedItemEstimatedMarketValuesCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
-						<Border Classes="StatCard CompactStatCard">
-							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Festivities}" />
-								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedFestivitiesCount, StringFormat=N0}" />
-							</StackPanel>
-						</Border>
 					</WrapPanel>
+
+					<TextBlock
+						HorizontalAlignment="Center"
+						FontSize="12"
+						Foreground="{DynamicResource AFMTextSecondary}"
+						IsVisible="{Binding !IsCapturingMarketData}"
+						Text="{DynamicResource Dashboard_WaitingGame}"
+						TextAlignment="Center" />
 				</StackPanel>
 			</Border>
 		</Grid>

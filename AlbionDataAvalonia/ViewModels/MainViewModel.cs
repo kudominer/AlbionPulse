@@ -2,6 +2,7 @@
 using AlbionDataAvalonia.Auth.Services;
 using AlbionDataAvalonia.Items.Services;
 using AlbionDataAvalonia.Locations;
+using AlbionDataAvalonia.Network.Models;
 using AlbionDataAvalonia.Network.Services;
 using AlbionDataAvalonia.Players;
 using AlbionDataAvalonia.Settings;
@@ -21,6 +22,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -60,6 +62,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly AuthService _authService;
     private readonly AlbionDataAvalonia.Launcher.GameLauncherService? _gameLauncherService;
     private readonly ItemEstimatedMarketValueService _itemEstimatedMarketValues;
+    private readonly TradeService _tradeService;
 
     [ObservableProperty]
     private bool isGameRunning;
@@ -256,6 +259,25 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private int privateUploadedItemEstimatedMarketValuesCount;
 
+    // --- Chỉ số Market offline (đếm trực tiếp từ cache dữ liệu chợ đã capture thụ động) ---
+    // Đây là thông tin thực sự hữu ích cho chế độ upload-off: không phụ thuộc đăng nhập,
+    // không gọi mạng, không "thất bại upload" vì không có upload.
+    [ObservableProperty]
+    private int marketOrderOfferCount;
+
+    [ObservableProperty]
+    private int marketOrderRequestCount;
+
+    [ObservableProperty]
+    private int marketOrderTotalCount;
+
+    public bool IsCapturingMarketData => MarketOrderTotalCount > 0;
+
+    partial void OnMarketOrderTotalCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsCapturingMarketData));
+    }
+
     [ObservableProperty]
     private bool redBlinking = false;
     [ObservableProperty]
@@ -319,7 +341,7 @@ public partial class MainViewModel : ViewModelBase
         SidebarStatusItems.Add(SidebarStatusItem.Ok("Ready", "Capture state looks ready."));
     }
 
-    public MainViewModel(NetworkListenerService networkListener, PlayerState playerState, PlayerIdentityService playerIdentityService, SettingsManager settingsManager, SettingsViewModel settingsViewModel, LogsViewModel logsViewModel, MailsViewModel mailsViewModel, TradesViewModel tradesViewModel, FlipProfitViewModel flipProfitViewModel, CombatViewModel combatViewModel, GatheringViewModel gatheringViewModel, LootViewModel lootViewModel, LegendaryViewModel legendaryViewModel, Uploader uploader, AuthService authService, ItemEstimatedMarketValueService itemEstimatedMarketValues, AlbionDataAvalonia.Launcher.GameLauncherService? gameLauncherService = null)
+    public MainViewModel(NetworkListenerService networkListener, PlayerState playerState, PlayerIdentityService playerIdentityService, SettingsManager settingsManager, SettingsViewModel settingsViewModel, LogsViewModel logsViewModel, MailsViewModel mailsViewModel, TradesViewModel tradesViewModel, FlipProfitViewModel flipProfitViewModel, CombatViewModel combatViewModel, GatheringViewModel gatheringViewModel, LootViewModel lootViewModel, LegendaryViewModel legendaryViewModel, Uploader uploader, AuthService authService, ItemEstimatedMarketValueService itemEstimatedMarketValues, TradeService tradeService, AlbionDataAvalonia.Launcher.GameLauncherService? gameLauncherService = null)
     {
         _playerState = playerState;
         _playerIdentityService = playerIdentityService;
@@ -337,6 +359,7 @@ public partial class MainViewModel : ViewModelBase
         _uploader = uploader;
         _authService = authService;
         _itemEstimatedMarketValues = itemEstimatedMarketValues;
+        _tradeService = tradeService;
         _gameLauncherService = gameLauncherService;
 
         if (_gameLauncherService != null)
@@ -381,6 +404,11 @@ public partial class MainViewModel : ViewModelBase
         // (không phụ thuộc trạng thái đăng nhập hay upload — tuân thủ chính sách upload-off).
         _itemEstimatedMarketValues.EstimatedMarketValuesChanged += OnEstimatedMarketValuesChanged;
         PrivateUploadedItemEstimatedMarketValuesCount = _itemEstimatedMarketValues.Count;
+
+        // Chỉ số Market offline: đếm lệnh bán (offer) / lệnh mua (request) từ cache chợ
+        // đã capture thụ động — hoàn toàn cục bộ, không gọi mạng.
+        _tradeService.OnMarketOrdersChanged += OnMarketOrdersChangedForStats;
+        RefreshMarketOrderStats();
 
         _authService.FirebaseUserChanged += user =>
         {
@@ -517,6 +545,28 @@ public partial class MainViewModel : ViewModelBase
         }
 
         PrivateUploadedItemEstimatedMarketValuesCount = _itemEstimatedMarketValues.Count;
+    }
+
+    private void OnMarketOrdersChangedForStats()
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(RefreshMarketOrderStats);
+            return;
+        }
+
+        RefreshMarketOrderStats();
+    }
+
+    private void RefreshMarketOrderStats()
+    {
+        var snapshot = _tradeService.GetMarketOrdersSnapshot();
+        var offers = snapshot.Where(o => o.AuctionType == AuctionType.offer).Count();
+        var requests = snapshot.Where(o => o.AuctionType == AuctionType.request).Count();
+
+        MarketOrderOfferCount = offers;
+        MarketOrderRequestCount = requests;
+        MarketOrderTotalCount = snapshot.Count;
     }
 
     private void UpdateState(object? sender, PlayerStateEventArgs e)

@@ -69,6 +69,16 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
 - **Lợi nhuận ròng (Net Profit):** `Doanh thu bán - Thuế bán - Chi phí mua`.
 - **Tỷ suất lợi nhuận (ROI):** `(Net Profit / Chi phí mua) × 100%`.
 
+### Tab "Quét chợ" (Flip Maker — bảng chợ Cross-Market)
+- **Mục đích:** Liệt kê cơ hội arbitrage **mua rẻ ở 1 chợ → bán đắt ở 1 chợ khác** (giống
+  `albionfreemarket.com/flipper`). Mặc định: mua tại **Black Market** (3003), bán tại **Caerleon Market** (3005).
+- **Chiều tính đúng (đã sửa):**
+  - Ở chợ **MUA**: lấy lệnh **bán (offer) giá thấp nhất** — đây là giá thực tế bạn phải trả để mua.
+  - Ở chợ **BÁN**: lấy lệnh **mua (request) giá cao nhất** — đây là giá thực tế bạn nhận khi bán.
+  - `NetProfit = (Sell − Buy) − Sell × 6.5%` (phí bán); `ROI = NetProfit / Buy × 100%`; chỉ giữ `NetProfit > 0`.
+- **Dữ liệu:** chỉ đọc từ `TradeService.GetMarketOrdersSnapshot()` (cache chợ capture thụ động) —
+  hoàn toàn cục bộ, **không gọi mạng, không upload** (Compliance).
+
 ---
 
 ## 4. Hệ sinh thái Khởi động Thông minh & Tự động Kết nối (Smart Launcher & Auto-Connect)
@@ -86,3 +96,24 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
    - Cung cấp nút bấm Gaming trên Dashboard để mở game ngay lập tức.
 3. **Desktop Shortcut Generator (Tạo Shortcut Thông minh):**
    - Tự động tạo file shortcut hoặc script tiện ích ngoài màn hình Desktop (`AlbionPulse & Game.lnk`) giúp mở cả công cụ và game trong 1 cú click chuột.
+
+---
+
+## 5. Thống kê Market Offline trên "Tổng quan" (Dashboard)
+
+### Bối cảnh
+Sau khi tắt hoàn toàn upload (Compliance Vòng 2), các ô thống kê upload cũ trên Dashboard
+("Thành công/Thất bại/Hàng đợi/Tác vụ chạy") không còn ý nghĩa: upload no-op luôn trả `Failed`,
+nên ô "Fail" tăng vô hạn mỗi lần game lướt chợ, gây hiểu nhầm "app hỏng".
+
+### Giải pháp (chỉ đọc cache cục bộ — không gọi mạng)
+- Bỏ 2 khu "Dữ liệu Công khai (AODP)" / "Dữ liệu Riêng tư (AFM)" và 2 ô "Hàng đợi/Tác vụ chạy".
+- Thay bằng thẻ **"Thống kê Market"**:
+  - **Lệnh bán (Offers)**: số `AuctionType.offer` trong cache chợ.
+  - **Lệnh mua (Requests)**: số `AuctionType.request` trong cache chợ.
+  - **Tổng lệnh đang cache**: tổng số `MarketOrder` trong `TradeService.GetMarketOrdersSnapshot()`.
+  - **EMV (Giá ước tính)**: giữ từ cache `ItemEstimatedMarketValueService` (đã cập nhật realtime).
+- Đèn trạng thái + đèn xanh/đỏ tự cập nhật theo `IsCapturingMarketData` (có lệnh trong cache hay không);
+  dòng chờ game khi chưa có dữ liệu.
+- Dữ liệu cập nhật realtime qua `TradeService.OnMarketOrdersChanged` — đếm snapshot nội bộ, không phụ
+  thuộc đăng nhập, không upload, 100% tuân thủ Compliance.

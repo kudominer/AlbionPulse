@@ -13,8 +13,11 @@ namespace AlbionDataAvalonia.Network.Services;
 /// passively-captured market orders.
 ///
 /// Concept: buy the same item cheaply at one market (Buy market) and sell it at a
-/// higher price at another market (Sell market). Buy side = AuctionType.request
-/// (players' buy orders), sell side = AuctionType.offer (players' sell orders).
+/// higher price at another market (Sell market).
+///   - At the Buy market, we take the CHEAPEST sell order (AuctionType.offer) — the
+///     price we actually pay to buy the item.
+///   - At the Sell market, we take the HIGHEST buy order (AuctionType.request) — the
+///     price we actually receive when selling the item.
 ///
 /// Purely read-only: consumes the in-memory snapshot from <see cref="TradeService"/>
 /// and makes NO network calls and NO uploads (Compliance: no Post/Put).
@@ -37,8 +40,8 @@ public class MarketArbitrageService
     /// Computes arbitrage opportunities between a Buy market and a Sell market.
     /// Defaults: Buy at the Black Market (3003), Sell at the Caerleon Market (3005).
     /// </summary>
-    /// <param name="buyMarketLocationId">Market location id where we buy (requests).</param>
-    /// <param name="sellMarketLocationId">Market location id where we sell (offers).</param>
+    /// <param name="buyMarketLocationId">Market location id where we buy (cheapest sell order).</param>
+    /// <param name="sellMarketLocationId">Market location id where we sell (highest buy order).</param>
     public IReadOnlyList<ArbitrageOpportunity> Compute(int buyMarketLocationId = 3003, int sellMarketLocationId = 3005)
     {
         var snapshot = _tradeService.GetMarketOrdersSnapshot();
@@ -57,48 +60,50 @@ public class MarketArbitrageService
 
         foreach (var group in groups)
         {
-            // Sell price: lowest offer (AuctionType.offer) unit price at the Sell market.
-            ulong? sellUnitPrice = null;
+            // Buy price: CHEAPEST sell order (AuctionType.offer) at the Buy market —
+            // the price we pay to acquire the item there.
+            ulong? buyUnitPrice = null;
             uint? offerAmount = null;
 
-            // Buy price: highest request (AuctionType.request) unit price at the Buy market.
-            ulong? buyUnitPrice = null;
+            // Sell price: HIGHEST buy order (AuctionType.request) at the Sell market —
+            // the price we receive when selling the item there.
+            ulong? sellUnitPrice = null;
             uint? requestAmount = null;
 
             foreach (var order in group)
             {
                 int marketId = AlbionLocations.ResolveMarketLocationId(order.LocationId);
 
-                if (order.AuctionType == AuctionType.offer && marketId == sellMarketLocationId)
+                if (order.AuctionType == AuctionType.offer && marketId == buyMarketLocationId)
                 {
-                    if (sellUnitPrice == null || order.UnitPriceSilver < sellUnitPrice.Value)
+                    if (buyUnitPrice == null || order.UnitPriceSilver < buyUnitPrice.Value)
                     {
-                        sellUnitPrice = order.UnitPriceSilver;
+                        buyUnitPrice = order.UnitPriceSilver;
                         offerAmount = order.Amount;
                     }
                 }
-                else if (order.AuctionType == AuctionType.request && marketId == buyMarketLocationId)
+                else if (order.AuctionType == AuctionType.request && marketId == sellMarketLocationId)
                 {
-                    if (buyUnitPrice == null || order.UnitPriceSilver > buyUnitPrice.Value)
+                    if (sellUnitPrice == null || order.UnitPriceSilver > sellUnitPrice.Value)
                     {
-                        buyUnitPrice = order.UnitPriceSilver;
+                        sellUnitPrice = order.UnitPriceSilver;
                         requestAmount = order.Amount;
                     }
                 }
             }
 
-            if (sellUnitPrice == null || buyUnitPrice == null || sellUnitPrice.Value == 0)
+            if (sellUnitPrice == null || buyUnitPrice == null || buyUnitPrice.Value == 0)
             {
                 continue;
             }
 
-            long netProfit = (long)(buyUnitPrice.Value - sellUnitPrice.Value) - (long)(sellUnitPrice.Value * SellFeeRate);
+            long netProfit = (long)(sellUnitPrice.Value - buyUnitPrice.Value) - (long)(sellUnitPrice.Value * SellFeeRate);
             if (netProfit <= 0)
             {
                 continue;
             }
 
-            double roiPercent = (double)netProfit / sellUnitPrice.Value * 100.0;
+            double roiPercent = (double)netProfit / buyUnitPrice.Value * 100.0;
 
             opportunities.Add(new ArbitrageOpportunity
             {

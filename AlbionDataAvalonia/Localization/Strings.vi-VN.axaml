@@ -63,6 +63,9 @@
     <x:String x:Key="Dashboard_GameConnected">Đã kết nối với Albion Online</x:String>
     <x:String x:Key="Dashboard_PacketsReceived">Gói tin nhận</x:String>
     <x:String x:Key="Dashboard_MarketOrders">Đơn Market bắt được</x:String>
+    <x:String x:Key="Dashboard_MarketOrdersCaptured">Đơn chợ đã bắt (cục bộ)</x:String>
+    <x:String x:Key="Dashboard_TotalOrders">Tổng lệnh đang cache</x:String>
+    <x:String x:Key="Dashboard_Capturing">Đang bắt dữ liệu chợ</x:String>
     <x:String x:Key="Dashboard_ActiveCharacter">Nhân vật đang chơi</x:String>
     <x:String x:Key="Dashboard_CurrentZone">Khu vực (Zone)</x:String>
     <x:String x:Key="Dashboard_MarketStats">Thống kê Market</x:String>
