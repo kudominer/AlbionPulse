@@ -143,6 +143,13 @@
     <x:String x:Key="Flip_LastBuyDate">Mua gần nhất</x:String>
     <x:String x:Key="Flip_NoData">Chưa có dữ liệu giao dịch flip. Hãy thực hiện giao dịch trên chợ game để ghi nhận!</x:String>
     <x:String x:Key="Flip_InventoryEmpty">Hiện không có hàng tồn kho từ các đơn mua trước.</x:String>
+    <x:String x:Key="Flip_ScannerTab">Quét chợ</x:String>
+    <x:String x:Key="Flip_ScannerDesc">Cơ hội mua rẻ — bán đắt giữa 2 chợ</x:String>
+    <x:String x:Key="Flip_TotalOpportunities">Cơ hội arbitrage</x:String>
+    <x:String x:Key="Flip_BestNetProfit">Lợi nhuận tốt nhất</x:String>
+    <x:String x:Key="Flip_SortBy">Sắp xếp</x:String>
+    <x:String x:Key="Flip_ScannerRefresh">Làm mới</x:String>
+    <x:String x:Key="Flip_NoDataScanner">Chưa có cơ hội arbitrage cho cặp chợ đang chọn. Hãy nhấn Làm mới hoặc đợi dữ liệu market mới về!</x:String>
 
     <!-- Empty States -->
     <x:String x:Key="Trades_EmptyState">Chưa có dữ liệu trade được hiển thị. Nhấn 'Load' để tải dữ liệu hoặc giao dịch trong game.</x:String>

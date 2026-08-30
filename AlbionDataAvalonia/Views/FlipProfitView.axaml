@@ -117,8 +117,11 @@
                     <Button Classes="TabBtn" Classes.Active="{Binding IsClosedTabSelected}" Command="{Binding SelectClosedTabCommand}">
                         <TextBlock Text="{DynamicResource Flip_ClosedFlipsTab}" />
                     </Button>
-                    <Button Classes="TabBtn" Classes.Active="{Binding !IsClosedTabSelected}" Command="{Binding SelectOpenTabCommand}">
+                    <Button Classes="TabBtn" Classes.Active="{Binding IsOpenTabSelected}" Command="{Binding SelectOpenTabCommand}">
                         <TextBlock Text="{DynamicResource Flip_OpenFlipsTab}" />
+                    </Button>
+                    <Button Classes="TabBtn" Classes.Active="{Binding IsScannerTabSelected}" Command="{Binding SelectScannerTabCommand}">
+                        <TextBlock Text="{DynamicResource Flip_ScannerTab}" />
                     </Button>
                 </StackPanel>
 
@@ -235,7 +238,7 @@
             </Grid>
 
             <!-- Open Flips / Inventory Section -->
-            <Grid IsVisible="{Binding !IsClosedTabSelected}">
+            <Grid IsVisible="{Binding IsOpenTabSelected}">
                 <DataGrid ItemsSource="{Binding OpenFlips}" 
                           IsVisible="{Binding HasOpenFlips}"
                           AutoGenerateColumns="False" 
@@ -308,6 +311,152 @@
                                    MaxWidth="450" />
                     </StackPanel>
                 </Border>
+            </Grid>
+
+            <!-- Market Scanner Section -->
+            <Grid IsVisible="{Binding IsScannerTabSelected}" RowDefinitions="Auto,Auto,*">
+                <!-- Scanner Summary Cards -->
+                <Grid Grid.Row="0" ColumnDefinitions="*,*,*" Margin="0,0,0,12">
+                    <Border Grid.Column="0" Classes="MetricCard">
+                        <StackPanel>
+                            <TextBlock Classes="MetricTitle" Text="{DynamicResource Flip_TotalOpportunities}" />
+                            <TextBlock Classes="MetricValue" Text="{Binding TotalOpportunities, StringFormat='{}{0:N0}'}" Foreground="{DynamicResource AFMAccentGold}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Classes="MetricCard">
+                        <StackPanel>
+                            <TextBlock Classes="MetricTitle" Text="{DynamicResource Flip_BestNetProfit}" />
+                            <TextBlock Classes="MetricValue"
+                                       Text="{Binding BestNetProfitSilver, Converter={StaticResource CurrencyConverter}, ConverterParameter='Signed'}"
+                                       Foreground="{DynamicResource AFMProfitGreen}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="2" Classes="MetricCard" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Classes="MetricTitle" Text="{DynamicResource Flip_AvgROI}" />
+                            <TextBlock Classes="MetricValue" Text="{Binding AvgRoiPercent, StringFormat='{}{0:F1}%'}" Foreground="{DynamicResource AFMAccentGold}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Scanner Filter Row -->
+                <Border Grid.Row="1" Background="{DynamicResource AFMCardBackground}" BorderBrush="{DynamicResource AFMCardBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+                    <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Flip_BuyLocation}" FontSize="12" Foreground="{DynamicResource AFMTextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox ItemsSource="{Binding BuyLocationOptions}" SelectedItem="{Binding SelectedBuyLocation}" Width="150" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" />
+
+                        <TextBlock Text="{DynamicResource Flip_SellLocation}" FontSize="12" Foreground="{DynamicResource AFMTextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox ItemsSource="{Binding SellLocationOptions}" SelectedItem="{Binding SelectedSellLocation}" Width="150" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" />
+
+                        <TextBlock Text="{DynamicResource Flip_SortBy}" FontSize="12" Foreground="{DynamicResource AFMTextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox ItemsSource="{Binding SortModeOptions}" SelectedItem="{Binding SelectedSortMode}" Width="110" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" />
+
+                        <Button Command="{Binding RefreshScannerCommand}" Padding="10,6" CornerRadius="6" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="🔄" VerticalAlignment="Center" />
+                                <TextBlock Text="{DynamicResource Flip_ScannerRefresh}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                </Border>
+
+                <!-- Scanner DataGrid -->
+                <Grid Grid.Row="2">
+                    <DataGrid ItemsSource="{Binding Opportunities}"
+                              IsVisible="{Binding HasScannerData}"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              GridLinesVisibility="None"
+                              BorderThickness="1"
+                              BorderBrush="{DynamicResource AFMCardBorder}"
+                              Background="{DynamicResource AFMCardBackground}"
+                              RowBackground="{DynamicResource AFMCardBackground}">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{DynamicResource Common_Item}" Width="220">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Image Width="32" Height="32"
+                                                   items:LazyItemImage.ItemUniqueName="{Binding ItemId}"
+                                                   items:LazyItemImage.Quality="{Binding QualityLevel}" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ItemName}" FontWeight="SemiBold" FontSize="13" />
+                                                <TextBlock Text="{Binding ItemId}" FontSize="10" Opacity="0.6" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Header="{DynamicResource Common_Quality}" Binding="{Binding QualityLevel}" />
+
+                            <DataGridTextColumn Header="{DynamicResource Flip_BuyLocation}" Binding="{Binding BuyLocationName}" />
+                            <DataGridTextColumn Header="{DynamicResource Flip_SellLocation}" Binding="{Binding SellLocationName}" />
+
+                            <DataGridTemplateColumn Header="{DynamicResource Flip_BuyPrice}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding BuyUnitSilver, Converter={StaticResource CurrencyConverter}}" VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTemplateColumn Header="{DynamicResource Flip_SellPrice}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding SellUnitSilver, Converter={StaticResource CurrencyConverter}}" VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTemplateColumn Header="{DynamicResource Flip_NetProfitColumn}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding NetProfitSilver, Converter={StaticResource CurrencyConverter}, ConverterParameter='Signed'}"
+                                                   Foreground="{DynamicResource AFMProfitGreen}"
+                                                   FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTemplateColumn Header="{DynamicResource Flip_ROIColumn}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding RoiPercent, StringFormat='{}{0:F1}%'}"
+                                                   Foreground="{DynamicResource AFMAccentGold}"
+                                                   FontWeight="Bold"
+                                                   VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Header="{DynamicResource Flip_Amount}" Binding="{Binding Amount, StringFormat='{}{0:N0}'}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Scanner Empty State -->
+                    <Border IsVisible="{Binding !HasScannerData}"
+                            Background="{DynamicResource AFMCardBackground}"
+                            BorderBrush="{DynamicResource AFMCardBorder}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="32,24"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                        <StackPanel HorizontalAlignment="Center" Spacing="8">
+                            <TextBlock Text="🔍" FontSize="32" HorizontalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource Flip_NoDataScanner}"
+                                       FontSize="14"
+                                       Foreground="{DynamicResource AFMTextSecondary}"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       MaxWidth="450" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </Grid>
         </Grid>
     </Grid>
