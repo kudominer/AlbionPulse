@@ -30,7 +30,7 @@
   - `AlbionDataAvalonia.Desktop\bin\Debug\net10.0-windows\win-x64\AFMDataClient.exe`
 - **Lưu ý tiến trình:** Nếu gặp lỗi file lock khi build (`MSB3027: The file is locked by AFMDataClient`), kiểm tra và tắt tiến trình đang chạy:
   ```powershell
-  Stop-Process -Name AFMDataClient -Force -ErrorAction SilentlyContinue
+  powershell -Command "Stop-Process -Name AFMDataClient -Force -ErrorAction SilentlyContinue"
   ```
 
 ---
@@ -47,6 +47,7 @@
 | **30/08/2026 12:45** | Thiết kế Module Local Flip Analyzer | ✅ Hoàn thành | Phê duyệt Kế hoạch V2 (`implementation_plan_v2...`) |
 | **30/08/2026 12:55** | Triển khai Localization, Theme & Flip View | ✅ Hoàn thành | `568a691`: Hoàn tất 28 files, build 0 lỗi, push GitHub |
 | **30/08/2026 13:00** | Quy chuẩn hóa IDE Global Rules | ✅ Hoàn thành | `d901548`: Tích hợp quy tắc Timeline vào `AGENTS.md` |
+| **30/08/2026 13:05** | Mở rộng Timeline & Cơ chế Bàn giao Agent | ✅ Hoàn thành | `0bf5b39`: Cập nhật chi tiết bàn giao và mục Current Status |
 
 ---
 
@@ -135,3 +136,31 @@ Dưới đây là các hạng mục kỹ thuật quan trọng cần triển khai
 1. **Lịch sử Trade / Mails:** Nâng cấp bảng DataGrid của tab Trades và Mails theo phong cách Slate Theme mới, thêm bộ lọc nâng cao theo Tier, Enchantment.
 2. **Thay thế CheckAppAlreadyRunning:** Thay cơ chế `Process.Kill()` bằng `Named Mutex` (`new Mutex(true, "AlbionPulse", out bool isNew)`) để tránh race condition khi khởi động.
 3. **Cập nhật Dependencies bảo mật:** Nâng cấp `SQLitePCLRaw` và `Tmds.DBus.Protocol` lên phiên bản mới nhất đã vá lỗi bảo mật (xóa các cảnh báo NU1903).
+
+---
+
+## 🚀 6. Tình trạng Hiện tại & Bàn giao Chi tiết cho Agent Tiếp theo (Current Status & Next Actions)
+
+> [!IMPORTANT]
+> **DÀNH CHO AI AGENT TIẾP THEO:** Đọc kỹ phần này để nắm bắt ngay lập tức bối cảnh, tình trạng hiện tại và các việc cần làm tiếp theo mà không làm gián đoạn trải nghiệm của người dùng!
+
+### A. Tình trạng Hiện tại của Dự án (Current State)
+- **Đã hoàn thành 100% trong phiên này:**
+  1. ✅ **Việt hóa giao diện chọn lọc:** Hoàn tất hệ thống Localization qua `Strings.vi-VN.axaml`, `Strings.en-US.axaml` và `LocalizationService.cs`. Giữ nguyên thuật ngữ game chuẩn (*Silver, Fame, DPS, Market, Flip, Tier, ROI...*).
+  2. ✅ **Modern Slate/Zinc Dark Theme:** Bảng màu tối hiện đại (`#18181B`, `#202024`, `#2E2E38`, `#F59E0B`, `#10B981`) tương phản cao, dễ đọc số liệu khi chơi game ban đêm.
+  3. ✅ **Module Flip Market (Local Flip Profit Analyzer):** Xây dựng hoàn chỉnh Engine khớp lệnh FIFO, tự động trừ thuế (6.5% / 13%), hỗ trợ lọc Cross-City, hiển thị 2 bảng dữ liệu *Đã chốt (Closed)* và *Hàng tồn kho (Open Inventory)* kèm 4 thẻ Card chỉ số tài chính.
+  4. ✅ **Biên dịch & Đồng bộ:** Solution build thành công với .NET 10 SDK (`0 Error(s)`). Toàn bộ mã nguồn, tài liệu và artifacts đã được commit bằng tiếng Việt và push lên nhánh `master` của GitHub [kudominer/AlbionPulse](https://github.com/kudominer/AlbionPulse).
+
+### B. Bối cảnh & Dự định Tiếp theo của User (Immediate User Intent & Next Actions)
+1. **User đang kiểm thử thực tế trong game:**
+   - User đang/sẽ khởi chạy ứng dụng `AFMDataClient.exe` cùng với game *Albion Online* để trải nghiệm giao diện tiếng Việt, kiểm tra độ mượt của theme mới và test tính năng tự động ghi nhận các giao dịch mua/bán vào tab **Flip Market**.
+2. **Kế hoạch phát triển tiếp theo khi User yêu cầu tiếp (Phase 2):**
+   - **Trọng tâm 1:** Sửa triệt để bug mất dữ liệu khi văng game/reconnect bằng cách persist **Combat Tracker** và **Loot Tracker** xuống SQLite (tham khảo mô hình `GatheringTrackerService`).
+   - **Trọng tâm 2:** Thêm quản lý Scope / Semaphore cho `LocalContext` để bảo đảm thread-safety cho SQLite.
+   - **Trọng tâm 3:** Sửa cơ chế chống chạy trùng `CheckAppAlreadyRunning()` trong `App.axaml.cs` sang `Named Mutex`.
+
+### C. Hướng dẫn Thao tác cho Agent Tiếp theo:
+- **Biên dịch thử nghiệm:** `C:\Users\User\.dotnet\dotnet.exe build -c Debug AlbionDataAvalonia.sln`
+- **Xử lý nếu bị file lock:** `powershell -Command "Stop-Process -Name AFMDataClient -Force -ErrorAction SilentlyContinue"`
+- **Quy trình làm việc chuẩn:**
+  1. Lắng nghe ý tưởng -> (2) Phân tích 3 phương án -> (3) Đợi user chốt -> (4) Lên Implementation Plan artifact mới -> (5) Đợi chốt plan -> (6) Code -> (7) Cập nhật `docs/features.md` & `docs/timeline.md` (bao gồm cập nhật mục bàn giao 6 này) -> (8) Lưu artifacts vào `docs/tasks/<YYYY-MM-DD>_<Feature>/` -> (9) Commit tiếng Việt & Push sau khi `git fetch`.
