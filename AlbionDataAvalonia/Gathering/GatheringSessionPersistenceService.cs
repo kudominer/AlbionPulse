@@ -18,6 +18,7 @@ public sealed class GatheringSessionPersistenceService
 
     public async Task<bool> SaveUnfinishedCheckpointAsync(GatheringSessionCheckpoint checkpoint)
     {
+        await LocalContext.DbWriteLock.WaitAsync();
         try
         {
             await using var db = new LocalContext();
@@ -62,6 +63,10 @@ public sealed class GatheringSessionPersistenceService
         {
             Log.Error(ex, "Failed to save gathering session checkpoint. SessionId={SessionId}", checkpoint.SessionId);
             return false;
+        }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
         }
     }
 
@@ -130,6 +135,7 @@ public sealed class GatheringSessionPersistenceService
             return true;
         }
 
+        await LocalContext.DbWriteLock.WaitAsync();
         try
         {
             await using var db = new LocalContext();
@@ -179,10 +185,15 @@ public sealed class GatheringSessionPersistenceService
             Log.Error(ex, "Failed to save completed gathering session. SessionId={SessionId}", snapshot.Id);
             return false;
         }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     public async Task<bool> DeleteUnfinishedCheckpointAsync(Guid? sessionId = null, bool deleteOthers = false)
     {
+        await LocalContext.DbWriteLock.WaitAsync();
         try
         {
             await using var db = new LocalContext();
@@ -209,10 +220,15 @@ public sealed class GatheringSessionPersistenceService
             Log.Error(ex, "Failed to delete unfinished gathering session checkpoint. SessionId={SessionId}", sessionId);
             return false;
         }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     public async Task<bool> DeleteCompletedSessionAsync(Guid sessionId)
     {
+        await LocalContext.DbWriteLock.WaitAsync();
         try
         {
             await using var db = new LocalContext();
@@ -238,6 +254,10 @@ public sealed class GatheringSessionPersistenceService
         {
             Log.Error(ex, "Failed to delete completed gathering session. SessionId={SessionId}", sessionId);
             return false;
+        }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
         }
     }
 

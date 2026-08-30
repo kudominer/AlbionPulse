@@ -1,3 +1,4 @@
+using AlbionDataAvalonia.DB;
 using AlbionDataAvalonia.Items.Services;
 using AlbionDataAvalonia.Loot.Models;
 using AlbionDataAvalonia.Party;
@@ -6,12 +7,13 @@ using AlbionDataAvalonia.Players;
 using AlbionDataAvalonia.Settings;
 using AlbionDataAvalonia.State;
 using AlbionDataAvalonia.State.Events;
+using Microsoft.EntityFrameworkCore;
 using Serilog;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-
+using System.Threading.Tasks;
 namespace AlbionDataAvalonia.Loot;
 
 public sealed class LootTrackerService : IDisposable
@@ -81,6 +83,8 @@ public sealed class LootTrackerService : IDisposable
         playerState.OnPlayerStateChanged += OnPlayerStateChanged;
         partyTracker.SnapshotChanged += OnPartySnapshotChanged;
         playerIdentityService.IdentityChanged += OnPlayerIdentityChanged;
+
+        _ = Task.Run(InitializeRecoveryAsync);
     }
 
     public LootTrackerSnapshot CurrentSnapshot
@@ -143,6 +147,7 @@ public sealed class LootTrackerService : IDisposable
         }
 
         SnapshotChanged?.Invoke(snapshot);
+        DeletePersistedLootItemsInBackground();
     }
 
     public void ResetTransientState()
@@ -462,7 +467,7 @@ public sealed class LootTrackerService : IDisposable
                     item?.EstimatedMarketValue,
                     item?.BlackMarketEstimatedMarketValue,
                     nowUtc);
-                records.Add(record);
+                AddRecordCore(record);
                 if (IsLocalPlayer(normalizedPlayerName))
                 {
                     recentBroadcastPickups.Add(new RecentPickupCorrelation(
@@ -593,7 +598,7 @@ public sealed class LootTrackerService : IDisposable
                     discoveredItem?.EstimatedMarketValue,
                     discoveredItem?.BlackMarketEstimatedMarketValue,
                     nowUtc);
-                records.Add(record);
+                AddRecordCore(record);
                 recordedItemObjectIds[itemObjectId] = new RecordedItemObject(
                     pendingItem.ItemId,
                     pendingItem.Amount,
@@ -677,7 +682,7 @@ public sealed class LootTrackerService : IDisposable
                     discoveredItem?.EstimatedMarketValue,
                     discoveredItem?.BlackMarketEstimatedMarketValue,
                     nowUtc);
-                records.Add(record);
+                AddRecordCore(record);
                 if (discoveredItem is not null)
                 {
                     recordedItemObjectIds[discoveredItem.ObjectId] = new RecordedItemObject(
@@ -1297,7 +1302,7 @@ public sealed class LootTrackerService : IDisposable
             item.EstimatedMarketValue,
             item.BlackMarketEstimatedMarketValue,
             nowUtc);
-        records.Add(record);
+        AddRecordCore(record);
         recordedItemObjectIds[itemObjectId] = new RecordedItemObject(item.ItemId, item.Amount, nowUtc);
         recentInventoryDeletes[itemObjectId] = new RecentInventoryDelete(nowUtc);
         return BuildSnapshot();
@@ -1398,7 +1403,7 @@ public sealed class LootTrackerService : IDisposable
             item.EstimatedMarketValue,
             item.BlackMarketEstimatedMarketValue,
             nowUtc);
-        records.Add(record);
+        AddRecordCore(record);
         recordedItemObjectIds[itemObjectId] = new RecordedItemObject(item.ItemId, item.Amount, nowUtc);
         recentLocalPickups.Add(new RecentPickupCorrelation(
             record.Id,
@@ -1543,6 +1548,7 @@ public sealed class LootTrackerService : IDisposable
             SourceAllianceName = sourceIdentity?.AllianceName ?? string.Empty,
             SourceGuildName = sourceIdentity?.GuildName ?? string.Empty
         };
+        PersistLootRecordInBackground(records[index]);
     }
 
     private void UpdateRecordItemObjectCore(Guid recordId, long itemObjectId, DiscoveredLootItem item)
@@ -1570,6 +1576,7 @@ public sealed class LootTrackerService : IDisposable
             EstimatedMarketValue = estimatedMarketValue,
             TotalEstimatedMarketValue = estimatedMarketValue * record.Amount
         };
+        PersistLootRecordInBackground(records[index]);
     }
 
     private void OnEstimatedMarketValuesChanged(IReadOnlyCollection<ItemEstimatedMarketValueKey> keys)
@@ -1641,6 +1648,7 @@ public sealed class LootTrackerService : IDisposable
             if (changed)
             {
                 snapshot = BuildSnapshot();
+                PersistLootRecordsInBackground(records.ToList());
             }
         }
 
@@ -1872,6 +1880,7 @@ public sealed class LootTrackerService : IDisposable
             if (changed)
             {
                 snapshot = BuildSnapshot();
+                PersistLootRecordsInBackground(records.ToList());
             }
         }
 
@@ -2229,5 +2238,181 @@ public sealed class LootTrackerService : IDisposable
         public long Amount { get; }
         public DateTime RecordedAtUtc { get; }
         public bool Matched { get; set; }
+    }
+
+    private void AddRecordCore(LootRecord record)
+    {
+        records.Add(record);
+        PersistLootRecordInBackground(record);
+    }
+
+    private void PersistLootRecordInBackground(LootRecord record)
+    {
+        _ = Task.Run(async () =>
+        {
+            await LocalContext.DbWriteLock.WaitAsync();
+            try
+            {
+                await using var db = new LocalContext();
+                var existing = await db.LootItems.FirstOrDefaultAsync(x => x.Id == record.Id);
+                if (existing is null)
+                {
+                    await db.LootItems.AddAsync(LootItem.FromRecord(record));
+                }
+                else
+                {
+                    existing.PickedUpAtUtc = record.PickedUpAtUtc;
+                    existing.PlayerName = record.PlayerName;
+                    existing.PlayerAllianceName = record.PlayerAllianceName;
+                    existing.PlayerGuildName = record.PlayerGuildName;
+                    existing.WasPartyMemberAtPickup = record.WasPartyMemberAtPickup;
+                    existing.SourceKind = record.SourceKind;
+                    existing.SourceName = record.SourceName;
+                    existing.SourceAllianceName = record.SourceAllianceName;
+                    existing.SourceGuildName = record.SourceGuildName;
+                    existing.ServerId = record.ServerId;
+                    existing.LocationName = record.LocationName;
+                    existing.LocationId = record.LocationId;
+                    existing.ItemObjectId = record.ItemObjectId;
+                    existing.ItemId = record.ItemId;
+                    existing.ItemUniqueName = record.ItemUniqueName;
+                    existing.ItemName = record.ItemName;
+                    existing.Quality = record.Quality;
+                    existing.Amount = record.Amount;
+                    existing.EstimatedMarketValue = record.EstimatedMarketValue;
+                    existing.TotalEstimatedMarketValue = record.TotalEstimatedMarketValue;
+                }
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Failed to persist loot record {Id} to SQLite.", record.Id);
+            }
+            finally
+            {
+                LocalContext.DbWriteLock.Release();
+            }
+        });
+    }
+
+    private void PersistLootRecordsInBackground(IReadOnlyList<LootRecord> batch)
+    {
+        if (batch.Count == 0)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            await LocalContext.DbWriteLock.WaitAsync();
+            try
+            {
+                await using var db = new LocalContext();
+                var ids = batch.Select(x => x.Id).ToList();
+                var existingItems = await db.LootItems.Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id);
+                foreach (var record in batch)
+                {
+                    if (existingItems.TryGetValue(record.Id, out var existing))
+                    {
+                        existing.PickedUpAtUtc = record.PickedUpAtUtc;
+                        existing.PlayerName = record.PlayerName;
+                        existing.PlayerAllianceName = record.PlayerAllianceName;
+                        existing.PlayerGuildName = record.PlayerGuildName;
+                        existing.WasPartyMemberAtPickup = record.WasPartyMemberAtPickup;
+                        existing.SourceKind = record.SourceKind;
+                        existing.SourceName = record.SourceName;
+                        existing.SourceAllianceName = record.SourceAllianceName;
+                        existing.SourceGuildName = record.SourceGuildName;
+                        existing.ServerId = record.ServerId;
+                        existing.LocationName = record.LocationName;
+                        existing.LocationId = record.LocationId;
+                        existing.ItemObjectId = record.ItemObjectId;
+                        existing.ItemId = record.ItemId;
+                        existing.ItemUniqueName = record.ItemUniqueName;
+                        existing.ItemName = record.ItemName;
+                        existing.Quality = record.Quality;
+                        existing.Amount = record.Amount;
+                        existing.EstimatedMarketValue = record.EstimatedMarketValue;
+                        existing.TotalEstimatedMarketValue = record.TotalEstimatedMarketValue;
+                    }
+                    else
+                    {
+                        await db.LootItems.AddAsync(LootItem.FromRecord(record));
+                    }
+                }
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Failed to persist loot records batch to SQLite.");
+            }
+            finally
+            {
+                LocalContext.DbWriteLock.Release();
+            }
+        });
+    }
+
+    private void DeletePersistedLootItemsInBackground()
+    {
+        _ = Task.Run(async () =>
+        {
+            await LocalContext.DbWriteLock.WaitAsync();
+            try
+            {
+                await using var db = new LocalContext();
+                db.LootItems.RemoveRange(db.LootItems);
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Failed to clear persisted loot items from SQLite.");
+            }
+            finally
+            {
+                LocalContext.DbWriteLock.Release();
+            }
+        });
+    }
+
+    private async Task InitializeRecoveryAsync()
+    {
+        try
+        {
+            await LocalContext.DbWriteLock.WaitAsync();
+            List<LootItem> items;
+            try
+            {
+                await using var db = new LocalContext();
+                items = await db.LootItems.AsNoTracking().OrderBy(x => x.PickedUpAtUtc).ToListAsync();
+            }
+            finally
+            {
+                LocalContext.DbWriteLock.Release();
+            }
+
+            LootTrackerSnapshot? snapshot = null;
+            lock (sync)
+            {
+                if (records.Count == 0 && items.Count > 0)
+                {
+                    foreach (var item in items)
+                    {
+                        records.Add(item.ToRecord());
+                    }
+                    snapshot = BuildSnapshot();
+                }
+            }
+
+            if (snapshot is not null)
+            {
+                SnapshotChanged?.Invoke(snapshot);
+                Log.Information("Recovered {Count} loot records from SQLite.", items.Count);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to recover loot records from SQLite.");
+        }
     }
 }
