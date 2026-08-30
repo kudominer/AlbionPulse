@@ -62,8 +62,16 @@ public partial class MailsViewModel : ViewModelBase
     public ObservableCollection<MailRowViewModel> Mails
     {
         get { return mails; }
-        set { SetProperty(ref mails, value); }
+        set
+        {
+            if (SetProperty(ref mails, value))
+            {
+                OnPropertyChanged(nameof(HasMails));
+            }
+        }
     }
+
+    public bool HasMails => Mails.Count > 0;
 
     private List<AlbionMail> UnfilteredMails { get; set; } = new();
 

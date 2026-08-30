@@ -42,7 +42,9 @@
 		<PackageReference Include="Serilog.Sinks.Debug" Version="3.0.0" />
 		<PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
 		<PackageReference Include="SharpPcap" Version="6.3.1" />
+		<PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.13" />
 		<PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.8" />
+		<PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
 	</ItemGroup>
 	<ItemGroup>
 		<Compile Update="Views\DashboardView.axaml.cs">

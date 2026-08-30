@@ -77,8 +77,16 @@ public partial class TradesViewModel : ViewModelBase
     public ObservableCollection<TradeRowViewModel> Trades
     {
         get { return trades; }
-        set { SetProperty(ref trades, value); }
+        set
+        {
+            if (SetProperty(ref trades, value))
+            {
+                OnPropertyChanged(nameof(HasTrades));
+            }
+        }
     }
+
+    public bool HasTrades => Trades.Count > 0;
 
     private List<Trade> UnfilteredTrades { get; set; } = new();
     private List<TradeRowViewModel> SelectedTrades { get; set; } = new();

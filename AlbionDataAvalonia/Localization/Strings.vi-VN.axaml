@@ -66,10 +66,37 @@
     <x:String x:Key="Dashboard_ActiveCharacter">Nhân vật đang chơi</x:String>
     <x:String x:Key="Dashboard_CurrentZone">Khu vực (Zone)</x:String>
     <x:String x:Key="Dashboard_MarketStats">Thống kê Market</x:String>
+    <x:String x:Key="Dashboard_QueueData">Hàng đợi dữ liệu</x:String>
+    <x:String x:Key="Dashboard_RunningTasks">Tác vụ đang chạy</x:String>
+    <x:String x:Key="Dashboard_TroubleshootingTitle">Nếu bạn bị kẹt tại đây, hãy thử các bước xử lý sau:</x:String>
+    <x:String x:Key="Dashboard_Step1">1. Tắt ứng dụng AFM data client (nhấp chuột phải vào icon khay hệ thống).</x:String>
+    <x:String x:Key="Dashboard_Step2">2. Gỡ cài đặt Winpcap trong Windows Control Panel (nếu có).</x:String>
+    <x:String x:Key="Dashboard_Step3">3. Cài đặt Npcap từ</x:String>
+    <x:String x:Key="Dashboard_Step3_Retry">và thử lại.</x:String>
+    <x:String x:Key="Dashboard_NeedHelp">Cần trợ giúp thêm? Tham gia Discord của chúng tôi:</x:String>
+    <x:String x:Key="Dashboard_PublicDataTitle">Dữ liệu Công khai (AODP)</x:String>
+    <x:String x:Key="Dashboard_PrivateDataTitle">Dữ liệu Riêng tư (AFM)</x:String>
+    <x:String x:Key="Dashboard_Success">Thành công</x:String>
+    <x:String x:Key="Dashboard_Failed">Thất bại</x:String>
+    <x:String x:Key="Dashboard_MarketOffers">Đơn Bán (Offers)</x:String>
+    <x:String x:Key="Dashboard_MarketRequests">Đơn Mua (Requests)</x:String>
+    <x:String x:Key="Dashboard_GoldHistories">Lịch sử Vàng</x:String>
+    <x:String x:Key="Dashboard_MonthlyHistories">Lịch sử Tháng</x:String>
+    <x:String x:Key="Dashboard_WeeklyHistories">Lịch sử Tuần</x:String>
+    <x:String x:Key="Dashboard_DailyHistories">Lịch sử Ngày</x:String>
+    <x:String x:Key="Dashboard_BanditEvents">Sự kiện Bandit</x:String>
+    <x:String x:Key="Dashboard_Specs">Kỹ năng (Specs)</x:String>
+    <x:String x:Key="Dashboard_GlobalMultipliers">Hệ số Toàn cục</x:String>
+    <x:String x:Key="Dashboard_EMV">EMV Ước tính</x:String>
+    <x:String x:Key="Dashboard_Festivities">Lễ hội</x:String>
+
     <x:String x:Key="Launcher_PlayGame">🚀 Khởi chạy Albion Online</x:String>
-    <x:String x:Key="Launcher_GameRunning">Game đang hoạt động</x:String>
-    <x:String x:Key="Launcher_GameStopped">Game chưa khởi chạy</x:String>
+    <x:String x:Key="Launcher_GameRunning">Albion Online đang chạy</x:String>
+    <x:String x:Key="Launcher_GameSearching">Đang dò tìm Albion Online...</x:String>
+    <x:String x:Key="Launcher_GameStopped">Albion Online chưa mở</x:String>
     <x:String x:Key="Launcher_CreateShortcut">Tạo Shortcut Desktop</x:String>
+    <x:String x:Key="Launcher_ShortcutButton">🖥️ Tạo Shortcut</x:String>
+    <x:String x:Key="Launcher_ScanningProcess">Đang quét tiến trình game...</x:String>
     <x:String x:Key="Launcher_GamePath">Đường dẫn Albion Online (.exe)</x:String>
     <x:String x:Key="Launcher_AutoDetect">Tự động dò tìm</x:String>
     <x:String x:Key="Launcher_Browse">Chọn file...</x:String>
@@ -78,7 +105,11 @@
 
     <!-- Flip Profit Analyzer -->
     <x:String x:Key="Flip_Title">Phân tích Lợi nhuận Flip (Local Flip Analyzer)</x:String>
+    <x:String x:Key="Flip_Desc">Phân tích và theo dõi lợi nhuận từ việc buôn bán, lật đồ trên chợ (Market Flips) tại Local</x:String>
+    <x:String x:Key="Flip_Refresh">Làm mới</x:String>
+    <x:String x:Key="Flip_SearchWatermark">Tìm item...</x:String>
     <x:String x:Key="Flip_CrossCityToggle">Cho phép ghép khác thành phố (Cross-City)</x:String>
+    <x:String x:Key="Flip_CrossCityTooltip">Bật để ghép giao dịch mua thành phố này và bán thành phố khác</x:String>
     <x:String x:Key="Flip_TotalProfit">Tổng lợi nhuận ròng</x:String>
     <x:String x:Key="Flip_AvgROI">ROI trung bình</x:String>
     <x:String x:Key="Flip_WinRate">Tỷ lệ thắng</x:String>
@@ -95,8 +126,27 @@
     <x:String x:Key="Flip_ROIColumn">ROI (%)</x:String>
     <x:String x:Key="Flip_EstTax">Thuế ước tính</x:String>
     <x:String x:Key="Flip_HoldTime">Thời gian giữ hàng</x:String>
+    <x:String x:Key="Flip_Amount">Số lượng</x:String>
+    <x:String x:Key="Flip_BuyLocationCol">Nơi Mua</x:String>
+    <x:String x:Key="Flip_SellLocationCol">Nơi Bán</x:String>
+    <x:String x:Key="Flip_BuyPrice">Giá Mua</x:String>
+    <x:String x:Key="Flip_SellPrice">Giá Bán</x:String>
+    <x:String x:Key="Flip_HoldTimeCol">Thời gian giữ</x:String>
+    <x:String x:Key="Flip_SellDateCol">Ngày bán</x:String>
+    <x:String x:Key="Flip_AmountRemaining">Số lượng tồn</x:String>
+    <x:String x:Key="Flip_StorageLocation">Thành phố lưu kho</x:String>
+    <x:String x:Key="Flip_AvgBuyPrice">Giá vốn TB</x:String>
+    <x:String x:Key="Flip_TotalInvested">Tổng vốn tồn đọng</x:String>
+    <x:String x:Key="Flip_FirstBuyDate">Mua lần đầu</x:String>
+    <x:String x:Key="Flip_LastBuyDate">Mua gần nhất</x:String>
     <x:String x:Key="Flip_NoData">Chưa có dữ liệu giao dịch flip. Hãy thực hiện giao dịch trên chợ game để ghi nhận!</x:String>
     <x:String x:Key="Flip_InventoryEmpty">Hiện không có hàng tồn kho từ các đơn mua trước.</x:String>
+
+    <!-- Empty States -->
+    <x:String x:Key="Trades_EmptyState">Chưa có dữ liệu trade được hiển thị. Nhấn 'Load' để tải dữ liệu hoặc giao dịch trong game.</x:String>
+    <x:String x:Key="Mails_EmptyState">Chưa có thư Market được hiển thị. Nhấn 'Load' để tải dữ liệu thư từ hệ thống.</x:String>
+    <x:String x:Key="Gathering_EmptyLive">Chưa có vật phẩm hái lượm trong phiên hiện tại. Hãy thu thập tài nguyên trong game để bắt đầu theo dõi!</x:String>
+    <x:String x:Key="Legendary_EmptyState">Không tìm thấy trang bị thức tỉnh (Legendary/Awakened) nào khớp với bộ lọc.</x:String>
 
     <!-- Settings -->
     <x:String x:Key="Settings_Title">Cài đặt ứng dụng</x:String>

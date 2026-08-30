@@ -23,6 +23,18 @@ public partial class FlipProfitViewModel : ViewModelBase
     [ObservableProperty]
     private ObservableCollection<OpenFlip> openFlips = [];
 
+    public bool HasClosedFlips => ClosedFlips.Count > 0;
+    public bool HasOpenFlips => OpenFlips.Count > 0;
+
+    partial void OnClosedFlipsChanged(ObservableCollection<ClosedFlip> value)
+    {
+        OnPropertyChanged(nameof(HasClosedFlips));
+    }
+
+    partial void OnOpenFlipsChanged(ObservableCollection<OpenFlip> value)
+    {
+        OnPropertyChanged(nameof(HasOpenFlips));
+    }
     [ObservableProperty]
     private FlipSummary summary = new();
 
