@@ -393,6 +393,36 @@ public class UserSettings : INotifyPropertyChanged
         }
     }
 
+    private int flipBuyMarketLocationId = 3003;
+    public int FlipBuyMarketLocationId
+    {
+        get => flipBuyMarketLocationId;
+        set
+        {
+            if (flipBuyMarketLocationId != value)
+            {
+                flipBuyMarketLocationId = value;
+                OnPropertyChanged(nameof(FlipBuyMarketLocationId));
+                Log.Information("Flip buy market location id set to {FlipBuyMarketLocationId}", flipBuyMarketLocationId);
+            }
+        }
+    }
+
+    private int flipSellMarketLocationId = 3005;
+    public int FlipSellMarketLocationId
+    {
+        get => flipSellMarketLocationId;
+        set
+        {
+            if (flipSellMarketLocationId != value)
+            {
+                flipSellMarketLocationId = value;
+                OnPropertyChanged(nameof(FlipSellMarketLocationId));
+                Log.Information("Flip sell market location id set to {FlipSellMarketLocationId}", flipSellMarketLocationId);
+            }
+        }
+    }
+
     protected virtual void OnPropertyChanged(string propertyName)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

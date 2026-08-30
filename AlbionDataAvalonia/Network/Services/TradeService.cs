@@ -6,6 +6,7 @@ using AlbionDataAvalonia.State;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -20,10 +21,20 @@ public class TradeService
     private readonly MailService _mailService;
     private List<Trade> Trades { get; set; } = new();
 
-    private readonly Queue<MarketOrder> marketOrdersCache = new Queue<MarketOrder>();
+    // Market order cache keyed by MarketOrder.Id. Uses a ConcurrentDictionary so lookups
+    // and snapshots are fast and duplicates are naturally avoided. Cap raised from 500 to ~5000
+    // to support cross-market arbitrage scanning on the flip data layer.
+    private const int MarketOrdersCacheCapacity = 5000;
+    private readonly ConcurrentDictionary<ulong, MarketOrder> marketOrdersCache = new ConcurrentDictionary<ulong, MarketOrder>();
     private Trade? unconfirmedTrade = null;
 
     public Action<Trade>? OnTradeAdded;
+
+    /// <summary>
+    /// Raised after each batch of market orders is written to the cache by <see cref="AddMarketOrdersToCache"/>.
+    /// Consumers (e.g. the arbitrage scanner) subscribe here to refresh when new passive-captured data arrives.
+    /// </summary>
+    public event Action? OnMarketOrdersChanged;
 
     public TradeService(PlayerState playerState, ItemsIdsService itemsIdsService, MailService mailService)
     {
@@ -342,32 +353,58 @@ public class TradeService
 
     public void AddMarketOrdersToCache(List<MarketOrder> orders)
     {
+        if (orders == null || orders.Count == 0)
+        {
+            return;
+        }
+
         foreach (var order in orders)
         {
-            if (marketOrdersCache.Any(o => o.Id == order.Id))
+            // Only accept orders that have a meaningful Id.
+            if (order.Id == 0)
             {
                 continue;
             }
-            if (marketOrdersCache.Count >= 500)
+
+            marketOrdersCache.AddOrUpdate(
+                order.Id,
+                order,
+                (key, existing) => order);
+
+            // Enforce capacity: evict entries when we exceed the cap.
+            while (marketOrdersCache.Count > MarketOrdersCacheCapacity)
             {
-                marketOrdersCache.Dequeue();
+                var toEvict = marketOrdersCache.Keys.FirstOrDefault();
+                if (toEvict == 0)
+                {
+                    break;
+                }
+                marketOrdersCache.TryRemove(toEvict, out _);
             }
-            marketOrdersCache.Enqueue(order);
         }
-        Log.Debug("Added {Count} market orders to cache", orders.Count);
+
+        Log.Debug("Added {Count} market orders to cache (total {Total})", orders.Count, marketOrdersCache.Count);
+        OnMarketOrdersChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Returns a snapshot copy of all market orders currently held in the cache.
+    /// The returned list is detached from the internal cache, so callers may use it safely.
+    /// </summary>
+    public IReadOnlyList<MarketOrder> GetMarketOrdersSnapshot()
+    {
+        return marketOrdersCache.Values.ToList();
     }
 
     public MarketOrder? GetMarketOrderFromCache(ulong id)
     {
-        var result = marketOrdersCache.FirstOrDefault(o => o.Id == id);
-        if (result != null)
-        {
-            Log.Verbose("Got market order from cache: {OrderId}", id);
-        }
-        else
+        if (!marketOrdersCache.TryGetValue(id, out var result))
         {
             Log.Verbose("Market order not found in cache: {OrderId}", id);
+            return null;
         }
+
+        Log.Verbose("Got market order from cache: {OrderId}", id);
         return result;
     }
 

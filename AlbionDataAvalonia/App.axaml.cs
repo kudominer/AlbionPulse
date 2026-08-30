@@ -472,6 +472,7 @@ public static class ServiceCollectionExtensions
         collection.AddSingleton<MailService>();
         collection.AddSingleton<TradeService>();
         collection.AddSingleton<FlipAnalyzerService>();
+        collection.AddSingleton<MarketArbitrageService>();
         collection.AddSingleton<PortfolioUploadService>();
         collection.AddSingleton<MobsService>();
         collection.AddSingleton<ItemsIdsService>();
