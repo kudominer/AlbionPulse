@@ -1,4 +1,4 @@
-﻿using AlbionDataAvalonia.DB;
+using AlbionDataAvalonia.DB;
 using AlbionDataAvalonia.Items.Services;
 using AlbionDataAvalonia.Locations;
 using AlbionDataAvalonia.Network.Models;
@@ -122,9 +122,10 @@ public class MailService
 
     public async Task<int> CleanupMailsOlderThanAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)
     {
+        await LocalContext.DbWriteLock.WaitAsync(cancellationToken);
         try
         {
-            using var db = new LocalContext();
+            await using var db = new LocalContext();
             var mails = await db.AlbionMails
                 .Where(x => !x.Deleted && x.Received < cutoffUtc)
                 .ToListAsync(cancellationToken);
@@ -144,6 +145,10 @@ public class MailService
             Log.Error(e, e.Message);
             return 0;
         }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     private void SetMailProperties(List<AlbionMail> mails)
@@ -160,9 +165,10 @@ public class MailService
 
     public async Task AddMails(List<AlbionMail> mails)
     {
+        await LocalContext.DbWriteLock.WaitAsync();
         try
         {
-            using (var db = new LocalContext())
+            await using (var db = new LocalContext())
             {
                 var incomingIds = mails.Select(x => x.Id).ToList();
                 var existingMails = await db.AlbionMails
@@ -233,13 +239,18 @@ public class MailService
         {
             Log.Error(e, e.Message);
         }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     public async Task AddMailData(long mailId, string mailString)
     {
+        await LocalContext.DbWriteLock.WaitAsync();
         try
         {
-            using (var db = new LocalContext())
+            await using (var db = new LocalContext())
             {
                 var mail = await db.AlbionMails.Where(x => x.Id == mailId).SingleOrDefaultAsync();
 
@@ -267,13 +278,18 @@ public class MailService
         {
             Log.Error(e, e.Message);
         }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     public async Task DeleteMail(long mailId)
     {
+        await LocalContext.DbWriteLock.WaitAsync();
         try
         {
-            using (var db = new LocalContext())
+            await using (var db = new LocalContext())
             {
                 var mail = await db.AlbionMails.Where(x => x.Id == mailId).SingleOrDefaultAsync();
 
@@ -290,6 +306,10 @@ public class MailService
         {
             Log.Error(e, e.Message);
         }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     public async Task<int> DeleteMailsAsync(IEnumerable<long> mailIds, CancellationToken cancellationToken = default)
@@ -300,9 +320,10 @@ public class MailService
             return 0;
         }
 
+        await LocalContext.DbWriteLock.WaitAsync(cancellationToken);
         try
         {
-            using var db = new LocalContext();
+            await using var db = new LocalContext();
             var mails = await db.AlbionMails
                 .Where(x => !x.Deleted && ids.Contains(x.Id))
                 .ToListAsync(cancellationToken);
@@ -321,6 +342,10 @@ public class MailService
         {
             Log.Error(e, e.Message);
             return 0;
+        }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
         }
     }
 

@@ -340,17 +340,25 @@ public sealed class LegendaryItemTrackerService : IDisposable
         await gate.WaitAsync(cancellationToken);
         try
         {
-            await using var db = new LocalContext();
-            var items = await db.LegendaryItems
-                .Where(item => ids.Contains(item.Id))
-                .ToListAsync(cancellationToken);
-            db.LegendaryItems.RemoveRange(items);
-            await db.SaveChangesAsync(cancellationToken);
-            foreach (var item in items)
+            await LocalContext.DbWriteLock.WaitAsync(cancellationToken);
+            try
             {
-                knownLegendaryObjects.Remove(item.ObjectId);
+                await using var db = new LocalContext();
+                var items = await db.LegendaryItems
+                    .Where(item => ids.Contains(item.Id))
+                    .ToListAsync(cancellationToken);
+                db.LegendaryItems.RemoveRange(items);
+                await db.SaveChangesAsync(cancellationToken);
+                foreach (var item in items)
+                {
+                    knownLegendaryObjects.Remove(item.ObjectId);
+                }
+                return items.Count;
             }
-            return items.Count;
+            finally
+            {
+                LocalContext.DbWriteLock.Release();
+            }
         }
         finally
         {
@@ -449,61 +457,69 @@ public sealed class LegendaryItemTrackerService : IDisposable
             return;
         }
 
-        await using var db = new LocalContext();
-        var items = db.LegendaryItems.Include(candidate => candidate.Traits);
-        var item = await items.FirstOrDefaultAsync(candidate =>
-            candidate.AlbionServerId == serverId.Value
-            && candidate.SoulId == observedSoul.SoulId);
-        item ??= await items.FirstOrDefaultAsync(candidate =>
-            candidate.AlbionServerId == serverId.Value
-            && candidate.ObjectId == objectId
-            && candidate.SoulId == null);
-        if (item is null)
+        await LocalContext.DbWriteLock.WaitAsync();
+        try
         {
-            item = new LegendaryItem
+            await using var db = new LocalContext();
+            var items = db.LegendaryItems.Include(candidate => candidate.Traits);
+            var item = await items.FirstOrDefaultAsync(candidate =>
+                candidate.AlbionServerId == serverId.Value
+                && candidate.SoulId == observedSoul.SoulId);
+            item ??= await items.FirstOrDefaultAsync(candidate =>
+                candidate.AlbionServerId == serverId.Value
+                && candidate.ObjectId == objectId
+                && candidate.SoulId == null);
+            if (item is null)
             {
-                Id = Guid.NewGuid(),
-                AlbionServerId = serverId.Value,
-                ObjectId = objectId,
-                FirstSeenAtUtc = seenAtUtc,
-                LocationKind = LegendaryItemLocationKind.Unknown
-            };
-            db.LegendaryItems.Add(item);
-        }
+                item = new LegendaryItem
+                {
+                    Id = Guid.NewGuid(),
+                    AlbionServerId = serverId.Value,
+                    ObjectId = objectId,
+                    FirstSeenAtUtc = seenAtUtc,
+                    LocationKind = LegendaryItemLocationKind.Unknown
+                };
+                db.LegendaryItems.Add(item);
+            }
 
-        var previousObjectId = item.ObjectId;
-        var previousLastSeenAtUtc = item.LastSeenAtUtc;
-        item.ObjectId = objectId;
-        item.SeenByPlayerName = playerState.PlayerName;
-        ApplyItem(item, observedItem);
-        ApplySoul(db, item, observedSoul);
-        ApplyAttunedToPlayerName(item, observedSoul);
-        if (itemLocations.TryGetValue(objectId, out var context))
-        {
-            ApplyLocation(item, context);
-        }
-        ApplyLocalAttunedToFallback(item);
+            var previousObjectId = item.ObjectId;
+            var previousLastSeenAtUtc = item.LastSeenAtUtc;
+            item.ObjectId = objectId;
+            item.SeenByPlayerName = playerState.PlayerName;
+            ApplyItem(item, observedItem);
+            ApplySoul(db, item, observedSoul);
+            ApplyAttunedToPlayerName(item, observedSoul);
+            if (itemLocations.TryGetValue(objectId, out var context))
+            {
+                ApplyLocation(item, context);
+            }
+            ApplyLocalAttunedToFallback(item);
 
-        db.ChangeTracker.DetectChanges();
-        var hasMeaningfulChanges = db.ChangeTracker.HasChanges();
-        if (!hasMeaningfulChanges && !IsLastSeenUpdateDue(previousLastSeenAtUtc, seenAtUtc))
-        {
+            db.ChangeTracker.DetectChanges();
+            var hasMeaningfulChanges = db.ChangeTracker.HasChanges();
+            if (!hasMeaningfulChanges && !IsLastSeenUpdateDue(previousLastSeenAtUtc, seenAtUtc))
+            {
+                RememberObservedObject(objectId, previousObjectId);
+                return;
+            }
+            item.LastSeenAtUtc = seenAtUtc;
+
+            await db.SaveChangesAsync();
+
             RememberObservedObject(objectId, previousObjectId);
-            return;
+            Log.Debug(
+                "Saved legendary item {LegendaryItemId} for server {ServerId}, soul {SoulId}, object {ObjectId} with {TraitCount} traits",
+                item.Id,
+                item.AlbionServerId,
+                item.SoulId,
+                item.ObjectId,
+                item.Traits.Count);
+            NotifyItemsChanged();
         }
-        item.LastSeenAtUtc = seenAtUtc;
-
-        await db.SaveChangesAsync();
-
-        RememberObservedObject(objectId, previousObjectId);
-        Log.Debug(
-            "Saved legendary item {LegendaryItemId} for server {ServerId}, soul {SoulId}, object {ObjectId} with {TraitCount} traits",
-            item.Id,
-            item.AlbionServerId,
-            item.SoulId,
-            item.ObjectId,
-            item.Traits.Count);
-        NotifyItemsChanged();
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     private static void ApplyItem(LegendaryItem target, NewItem source)
@@ -683,38 +699,46 @@ public sealed class LegendaryItemTrackerService : IDisposable
             return;
         }
 
-        await using var db = new LocalContext();
-        var items = await db.LegendaryItems
-            .Where(item => item.AlbionServerId == serverId.Value && ids.Contains(item.ObjectId))
-            .ToListAsync();
-        foreach (var item in items)
+        await LocalContext.DbWriteLock.WaitAsync();
+        try
         {
-            knownLegendaryObjects.Add(item.ObjectId);
-            item.SeenByPlayerName = playerState.PlayerName;
-            ApplyLocation(item, context);
-            ApplyLocalAttunedToFallback(item);
-        }
-        if (items.Count == 0)
-        {
-            return;
-        }
-
-        db.ChangeTracker.DetectChanges();
-        foreach (var item in items)
-        {
-            if (db.Entry(item).State == EntityState.Modified
-                || IsLastSeenUpdateDue(item.LastSeenAtUtc, seenAtUtc))
+            await using var db = new LocalContext();
+            var items = await db.LegendaryItems
+                .Where(item => item.AlbionServerId == serverId.Value && ids.Contains(item.ObjectId))
+                .ToListAsync();
+            foreach (var item in items)
             {
-                item.LastSeenAtUtc = seenAtUtc;
+                knownLegendaryObjects.Add(item.ObjectId);
+                item.SeenByPlayerName = playerState.PlayerName;
+                ApplyLocation(item, context);
+                ApplyLocalAttunedToFallback(item);
             }
-        }
-        if (!db.ChangeTracker.HasChanges())
-        {
-            return;
-        }
+            if (items.Count == 0)
+            {
+                return;
+            }
 
-        await db.SaveChangesAsync();
-        NotifyItemsChanged();
+            db.ChangeTracker.DetectChanges();
+            foreach (var item in items)
+            {
+                if (db.Entry(item).State == EntityState.Modified
+                    || IsLastSeenUpdateDue(item.LastSeenAtUtc, seenAtUtc))
+                {
+                    item.LastSeenAtUtc = seenAtUtc;
+                }
+            }
+            if (!db.ChangeTracker.HasChanges())
+            {
+                return;
+            }
+
+            await db.SaveChangesAsync();
+            NotifyItemsChanged();
+        }
+        finally
+        {
+            LocalContext.DbWriteLock.Release();
+        }
     }
 
     private void ApplyLocalAttunedToFallback(LegendaryItem item)
@@ -738,23 +762,31 @@ public sealed class LegendaryItemTrackerService : IDisposable
             return;
         }
 
-        await using var db = new LocalContext();
-        var item = await db.LegendaryItems.FirstOrDefaultAsync(candidate =>
-            candidate.AlbionServerId == serverId.Value && candidate.ObjectId == objectId);
-        if (item is null)
+        await LocalContext.DbWriteLock.WaitAsync();
+        try
         {
-            return;
+            await using var db = new LocalContext();
+            var item = await db.LegendaryItems.FirstOrDefaultAsync(candidate =>
+                candidate.AlbionServerId == serverId.Value && candidate.ObjectId == objectId);
+            if (item is null)
+            {
+                return;
+            }
+            item.SeenByPlayerName = playerState.PlayerName;
+            db.ChangeTracker.DetectChanges();
+            if (db.Entry(item).State != EntityState.Modified
+                && !IsLastSeenUpdateDue(item.LastSeenAtUtc, seenAtUtc))
+            {
+                return;
+            }
+            item.LastSeenAtUtc = seenAtUtc;
+            await db.SaveChangesAsync();
+            NotifyItemsChanged();
         }
-        item.SeenByPlayerName = playerState.PlayerName;
-        db.ChangeTracker.DetectChanges();
-        if (db.Entry(item).State != EntityState.Modified
-            && !IsLastSeenUpdateDue(item.LastSeenAtUtc, seenAtUtc))
+        finally
         {
-            return;
+            LocalContext.DbWriteLock.Release();
         }
-        item.LastSeenAtUtc = seenAtUtc;
-        await db.SaveChangesAsync();
-        NotifyItemsChanged();
     }
 
     private void RememberObservedObject(long objectId, long previousObjectId)
