@@ -108,14 +108,16 @@
                   AutoGenerateColumns="False"
                   IsReadOnly="True"
                   GridLinesVisibility="None"
-                  BorderThickness="0"
-                  BorderBrush="Gray">
+                  BorderThickness="1"
+                  BorderBrush="{DynamicResource AFMCardBorder}"
+                  Background="{DynamicResource AFMCardBackground}"
+                  RowBackground="{DynamicResource AFMCardBackground}">
             <DataGrid.Styles>
                 <Style Selector="DataGridColumnHeader /template/ Grid#PART_ColumnHeaderRoot">
-                    <Setter Property="Background" Value="rgba(255,255,255,0.2)" />
+                    <Setter Property="Background" Value="{DynamicResource AFMCardBorder}" />
                 </Style>
                 <Style Selector="DataGridColumnHeader:pointerover /template/ Grid#PART_ColumnHeaderRoot">
-                    <Setter Property="Background" Value="rgba(255,255,255,0.4)" />
+                    <Setter Property="Background" Value="#3F3F46" />
                 </Style>
             </DataGrid.Styles>
             <DataGrid.Columns>

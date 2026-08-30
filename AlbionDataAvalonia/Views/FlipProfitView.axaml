@@ -48,6 +48,13 @@
             <Setter Property="Foreground" Value="{DynamicResource AFMAccentGold}" />
             <Setter Property="BorderBrush" Value="{DynamicResource AFMAccentGold}" />
         </Style>
+
+        <Style Selector="DataGridColumnHeader /template/ Grid#PART_ColumnHeaderRoot">
+            <Setter Property="Background" Value="{DynamicResource AFMCardBorder}" />
+        </Style>
+        <Style Selector="DataGridColumnHeader:pointerover /template/ Grid#PART_ColumnHeaderRoot">
+            <Setter Property="Background" Value="#3F3F46" />
+        </Style>
     </UserControl.Styles>
 
     <Grid Margin="16" RowDefinitions="Auto,Auto,Auto,*">
@@ -55,13 +62,13 @@
         <Grid Grid.Row="0" Margin="0,0,0,12" ColumnDefinitions="*,Auto">
             <StackPanel Orientation="Vertical">
                 <TextBlock Text="{DynamicResource Flip_Title}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AFMAccentGold}" />
-                <TextBlock Text="Phân tích và theo dõi lợi nhuận từ việc buôn bán, lật đồ trên chợ (Market Flips) tại Local" 
+                <TextBlock Text="{DynamicResource Flip_Desc}" 
                            FontSize="12" Foreground="{DynamicResource AFMTextSecondary}" Margin="0,2,0,0" />
             </StackPanel>
             <Button Grid.Column="1" Command="{Binding LoadFlipsCommand}" Padding="10,6" CornerRadius="6" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <TextBlock Text="🔄" VerticalAlignment="Center" />
-                    <TextBlock Text="Làm mới" VerticalAlignment="Center" />
+                    <TextBlock Text="{DynamicResource Flip_Refresh}" VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
         </Grid>
@@ -118,142 +125,190 @@
                 <!-- Filters -->
                 <WrapPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
                     <CheckBox IsChecked="{Binding CrossCity}" Margin="0,0,12,0" VerticalAlignment="Center"
-                              ToolTip.Tip="Bật để ghép giao dịch mua thành phố này và bán thành phố khác">
+                              ToolTip.Tip="{DynamicResource Flip_CrossCityTooltip}">
                         <TextBlock Text="{DynamicResource Flip_CrossCityToggle}" FontSize="12" />
                     </CheckBox>
 
                     <ComboBox ItemsSource="{Binding TimeRangeOptions}" SelectedItem="{Binding SelectedTimeRange}" Width="100" Height="30" Margin="0,0,8,0" VerticalAlignment="Center" />
 
-                    <TextBox Width="180" Height="30" Watermark="Tìm item..." Text="{Binding SearchText}" VerticalAlignment="Center" />
+                    <TextBox Width="180" Height="30" Watermark="{DynamicResource Flip_SearchWatermark}" Text="{Binding SearchText}" VerticalAlignment="Center" />
                 </WrapPanel>
             </Grid>
         </Border>
 
         <!-- Grids -->
         <Grid Grid.Row="3">
-            <!-- Closed Flips DataGrid -->
-            <DataGrid ItemsSource="{Binding ClosedFlips}" 
-                      IsVisible="{Binding IsClosedTabSelected}"
-                      AutoGenerateColumns="False" 
-                      IsReadOnly="True"
-                      GridLinesVisibility="None"
-                      BorderThickness="1"
-                      BorderBrush="{DynamicResource AFMCardBorder}">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="Item" Width="220">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Image Width="32" Height="32"
-                                           items:LazyItemImage.ItemUniqueName="{Binding ItemId}"
-                                           items:LazyItemImage.Quality="{Binding ImageQuality}" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding ItemName}" FontWeight="SemiBold" FontSize="13" />
-                                        <TextBlock Text="{Binding ItemId}" FontSize="10" Opacity="0.6" />
+            <!-- Closed Flips Section -->
+            <Grid IsVisible="{Binding IsClosedTabSelected}">
+                <DataGrid ItemsSource="{Binding ClosedFlips}" 
+                          IsVisible="{Binding HasClosedFlips}"
+                          AutoGenerateColumns="False" 
+                          IsReadOnly="True"
+                          GridLinesVisibility="None"
+                          BorderThickness="1"
+                          BorderBrush="{DynamicResource AFMCardBorder}"
+                          Background="{DynamicResource AFMCardBackground}"
+                          RowBackground="{DynamicResource AFMCardBackground}">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="{DynamicResource Common_Item}" Width="220">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Image Width="32" Height="32"
+                                               items:LazyItemImage.ItemUniqueName="{Binding ItemId}"
+                                               items:LazyItemImage.Quality="{Binding ImageQuality}" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ItemName}" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="{Binding ItemId}" FontSize="10" Opacity="0.6" />
+                                        </StackPanel>
                                     </StackPanel>
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <DataGridTextColumn Header="Số lượng" Binding="{Binding Amount, StringFormat='{}{0:N0}'}" />
-                    <DataGridTextColumn Header="Nơi Mua" Binding="{Binding BuyLocation.FriendlyName}" />
-                    <DataGridTextColumn Header="Nơi Bán" Binding="{Binding SellLocation.FriendlyName}" />
-                    
-                    <DataGridTemplateColumn Header="Giá Mua">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding BuyUnitSilver, Converter={StaticResource CurrencyConverter}}" VerticalAlignment="Center" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="{DynamicResource Flip_Amount}" Binding="{Binding Amount, StringFormat='{}{0:N0}'}" />
+                        <DataGridTextColumn Header="{DynamicResource Flip_BuyLocationCol}" Binding="{Binding BuyLocation.FriendlyName}" />
+                        <DataGridTextColumn Header="{DynamicResource Flip_SellLocationCol}" Binding="{Binding SellLocation.FriendlyName}" />
+                        
+                        <DataGridTemplateColumn Header="{DynamicResource Flip_BuyPrice}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding BuyUnitSilver, Converter={StaticResource CurrencyConverter}}" VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="Giá Bán">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding SellUnitSilver, Converter={StaticResource CurrencyConverter}}" VerticalAlignment="Center" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{DynamicResource Flip_SellPrice}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding SellUnitSilver, Converter={StaticResource CurrencyConverter}}" VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="Lợi nhuận ròng">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding NetProfitSilver, Converter={StaticResource CurrencyConverter}, ConverterParameter='Signed'}"
-                                           Foreground="{DynamicResource AFMProfitGreen}"
-                                           FontWeight="SemiBold"
-                                           VerticalAlignment="Center" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{DynamicResource Flip_NetProfitColumn}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding NetProfitSilver, Converter={StaticResource CurrencyConverter}, ConverterParameter='Signed'}"
+                                               Foreground="{DynamicResource AFMProfitGreen}"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="ROI">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding RoiPercent, StringFormat='{}{0:F1}%'}"
-                                           Foreground="{DynamicResource AFMAccentGold}"
-                                           FontWeight="Bold"
-                                           VerticalAlignment="Center" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{DynamicResource Flip_ROIColumn}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding RoiPercent, StringFormat='{}{0:F1}%'}"
+                                               Foreground="{DynamicResource AFMAccentGold}"
+                                               FontWeight="Bold"
+                                               VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <DataGridTextColumn Header="Thời gian giữ" Binding="{Binding HoldDurationFormatted}" />
-                    <DataGridTextColumn Header="Ngày bán" Binding="{Binding SellDate, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
-                </DataGrid.Columns>
-            </DataGrid>
+                        <DataGridTextColumn Header="{DynamicResource Flip_HoldTimeCol}" Binding="{Binding HoldDurationFormatted}" />
+                        <DataGridTextColumn Header="{DynamicResource Flip_SellDateCol}" Binding="{Binding SellDate, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
+                    </DataGrid.Columns>
+                </DataGrid>
 
-            <!-- Open Flips / Inventory DataGrid -->
-            <DataGrid ItemsSource="{Binding OpenFlips}" 
-                      IsVisible="{Binding !IsClosedTabSelected}"
-                      AutoGenerateColumns="False" 
-                      IsReadOnly="True"
-                      GridLinesVisibility="None"
-                      BorderThickness="1"
-                      BorderBrush="{DynamicResource AFMCardBorder}">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="Item" Width="240">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Image Width="32" Height="32"
-                                           items:LazyItemImage.ItemUniqueName="{Binding ItemId}"
-                                           items:LazyItemImage.Quality="{Binding ImageQuality}" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding ItemName}" FontWeight="SemiBold" FontSize="13" />
-                                        <TextBlock Text="{Binding ItemId}" FontSize="10" Opacity="0.6" />
+                <!-- Closed Flips Empty State -->
+                <Border IsVisible="{Binding !HasClosedFlips}"
+                        Background="{DynamicResource AFMCardBackground}"
+                        BorderBrush="{DynamicResource AFMCardBorder}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="32,24"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                    <StackPanel HorizontalAlignment="Center" Spacing="8">
+                        <TextBlock Text="⚖️" FontSize="32" HorizontalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Flip_NoData}"
+                                   FontSize="14"
+                                   Foreground="{DynamicResource AFMTextSecondary}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   MaxWidth="450" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Open Flips / Inventory Section -->
+            <Grid IsVisible="{Binding !IsClosedTabSelected}">
+                <DataGrid ItemsSource="{Binding OpenFlips}" 
+                          IsVisible="{Binding HasOpenFlips}"
+                          AutoGenerateColumns="False" 
+                          IsReadOnly="True"
+                          GridLinesVisibility="None"
+                          BorderThickness="1"
+                          BorderBrush="{DynamicResource AFMCardBorder}"
+                          Background="{DynamicResource AFMCardBackground}"
+                          RowBackground="{DynamicResource AFMCardBackground}">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="{DynamicResource Common_Item}" Width="240">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Image Width="32" Height="32"
+                                               items:LazyItemImage.ItemUniqueName="{Binding ItemId}"
+                                               items:LazyItemImage.Quality="{Binding ImageQuality}" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ItemName}" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="{Binding ItemId}" FontSize="10" Opacity="0.6" />
+                                        </StackPanel>
                                     </StackPanel>
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <DataGridTextColumn Header="Số lượng tồn" Binding="{Binding AmountRemaining, StringFormat='{}{0:N0}'}" />
-                    <DataGridTextColumn Header="Thành phố lưu kho" Binding="{Binding LocationSummary}" />
+                        <DataGridTextColumn Header="{DynamicResource Flip_AmountRemaining}" Binding="{Binding AmountRemaining, StringFormat='{}{0:N0}'}" />
+                        <DataGridTextColumn Header="{DynamicResource Flip_StorageLocation}" Binding="{Binding LocationSummary}" />
 
-                    <DataGridTemplateColumn Header="Giá vốn trung bình">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding AverageBuyUnitSilver, Converter={StaticResource CurrencyConverter}}" VerticalAlignment="Center" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{DynamicResource Flip_AvgBuyPrice}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding AverageBuyUnitSilver, Converter={StaticResource CurrencyConverter}}" VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="Tổng vốn đang đọng">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding TotalInvestedSilver, Converter={StaticResource CurrencyConverter}}" 
-                                           Foreground="{DynamicResource AFMAccentGold}"
-                                           FontWeight="SemiBold"
-                                           VerticalAlignment="Center" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{DynamicResource Flip_TotalInvested}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding TotalInvestedSilver, Converter={StaticResource CurrencyConverter}}" 
+                                               Foreground="{DynamicResource AFMAccentGold}"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <DataGridTextColumn Header="Mua lần đầu" Binding="{Binding FirstBuyDate, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
-                    <DataGridTextColumn Header="Mua gần nhất" Binding="{Binding LastBuyDate, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
-                </DataGrid.Columns>
-            </DataGrid>
+                        <DataGridTextColumn Header="{DynamicResource Flip_FirstBuyDate}" Binding="{Binding FirstBuyDate, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
+                        <DataGridTextColumn Header="{DynamicResource Flip_LastBuyDate}" Binding="{Binding LastBuyDate, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <!-- Open Flips Empty State -->
+                <Border IsVisible="{Binding !HasOpenFlips}"
+                        Background="{DynamicResource AFMCardBackground}"
+                        BorderBrush="{DynamicResource AFMCardBorder}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="32,24"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                    <StackPanel HorizontalAlignment="Center" Spacing="8">
+                        <TextBlock Text="📦" FontSize="32" HorizontalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Flip_InventoryEmpty}"
+                                   FontSize="14"
+                                   Foreground="{DynamicResource AFMTextSecondary}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   MaxWidth="450" />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Grid>
     </Grid>
 </UserControl>

@@ -164,17 +164,18 @@
                   SelectionMode="Extended"
                   SelectionChanged="TradesGrid_SelectionChanged"
 				  GridLinesVisibility="None"
-				  BorderThickness="0" BorderBrush="Gray">
+				  BorderThickness="1" BorderBrush="{DynamicResource AFMCardBorder}"
+                  Background="{DynamicResource AFMCardBackground}"
+                  RowBackground="{DynamicResource AFMCardBackground}">
 
 			<DataGrid.Styles>
 				<Style Selector="DataGridColumnHeader /template/ Grid#PART_ColumnHeaderRoot">
-					<Setter Property="Background" Value="rgba(255, 255, 255, 0.2)" />
+					<Setter Property="Background" Value="{DynamicResource AFMCardBorder}" />
 				</Style>
 				<Style Selector="DataGridColumnHeader:pointerover /template/ Grid#PART_ColumnHeaderRoot">
-					<Setter Property="Background" Value="rgba(255, 255, 255, 0.4)" />
+					<Setter Property="Background" Value="#3F3F46" />
 				</Style>
 			</DataGrid.Styles>
-
 			<DataGrid.Columns>
 				<DataGridTextColumn Header="Server" Binding="{Binding Server.Name}" />
 				<DataGridTextColumn Header="Player" Binding="{Binding PlayerName}" />
@@ -224,8 +225,27 @@
 
 			</DataGrid.Columns>
 		</DataGrid>
+
+		<!-- Empty State Overlay -->
+		<Border Grid.Row="2"
+				IsVisible="{Binding !HasTrades}"
+				Background="{DynamicResource AFMCardBackground}"
+				BorderBrush="{DynamicResource AFMCardBorder}"
+				BorderThickness="1"
+				CornerRadius="8"
+				Padding="32,24"
+				HorizontalAlignment="Center"
+				VerticalAlignment="Center"
+				Margin="20">
+			<StackPanel HorizontalAlignment="Center" Spacing="8">
+				<TextBlock Text="📜" FontSize="32" HorizontalAlignment="Center" />
+				<TextBlock Text="{DynamicResource Trades_EmptyState}"
+						   FontSize="14"
+						   Foreground="{DynamicResource AFMTextSecondary}"
+						   TextAlignment="Center"
+						   TextWrapping="Wrap"
+						   MaxWidth="400" />
+			</StackPanel>
+		</Border>
 	</Grid>
-
-
-
 </UserControl>

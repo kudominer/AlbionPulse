@@ -15,10 +15,10 @@
                                         <!-- Game Launcher Settings -->
                     <Border Background="{DynamicResource AFMCardBackground}" BorderBrush="{DynamicResource AFMCardBorder}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
                         <StackPanel Spacing="8">
-                            <TextBlock Text="Cấu hình Khởi chạy Albion Online (Smart Launcher)" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource AFMAccentGold}" />
+                            <TextBlock Text="{DynamicResource Launcher_SettingsSection}" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource AFMAccentGold}" />
                             <TextBlock Text="{DynamicResource Launcher_GamePath}" FontSize="12" Foreground="{DynamicResource AFMTextSecondary}" />
                             <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,4">
-                                <TextBox Text="{Binding UserSettings.GameExecutablePath}" Watermark="Ví dụ: C:\Program Files\AlbionOnline\game\Albion-Online.exe" />
+                                <TextBox Text="{Binding UserSettings.GameExecutablePath}" Watermark="{DynamicResource Launcher_GamePathWatermark}" />
                                 <Button Grid.Column="1" Command="{Binding AutoDetectGamePathCommand}" Content="{DynamicResource Launcher_AutoDetect}" Margin="8,0,0,0" Padding="10,6" />
                             </Grid>
                             <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">

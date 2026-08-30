@@ -10,15 +10,15 @@
              x:DataType="vm:LegendaryViewModel">
     <UserControl.Styles>
         <Style Selector="Border.DetailSection">
-            <Setter Property="Background" Value="rgba(255,255,255,0.045)" />
-            <Setter Property="BorderBrush" Value="rgba(255,255,255,0.11)" />
+            <Setter Property="Background" Value="{DynamicResource AFMCardBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AFMCardBorder}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="12" />
         </Style>
         <Style Selector="Border.OrderCard">
-            <Setter Property="Background" Value="#252525" />
-            <Setter Property="BorderBrush" Value="#4A4A4A" />
+            <Setter Property="Background" Value="{DynamicResource AFMCardBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AFMCardBorder}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="Padding" Value="10" />
@@ -100,17 +100,19 @@
                       IsReadOnly="True"
                       SelectionMode="Extended"
                       GridLinesVisibility="None"
-                      BorderThickness="0"
+                      BorderThickness="1" BorderBrush="{DynamicResource AFMCardBorder}"
+                      Background="{DynamicResource AFMCardBackground}"
+                      RowBackground="{DynamicResource AFMCardBackground}"
                       FontSize="11">
                 <DataGrid.Styles>
                     <Style Selector="DataGridColumnHeader">
                         <Setter Property="FontSize" Value="11" />
                     </Style>
                     <Style Selector="DataGridColumnHeader /template/ Grid#PART_ColumnHeaderRoot">
-                        <Setter Property="Background" Value="rgba(255,255,255,0.2)" />
+                        <Setter Property="Background" Value="{DynamicResource AFMCardBorder}" />
                     </Style>
                     <Style Selector="DataGridColumnHeader:pointerover /template/ Grid#PART_ColumnHeaderRoot">
-                        <Setter Property="Background" Value="rgba(255,255,255,0.4)" />
+                        <Setter Property="Background" Value="#3F3F46" />
                     </Style>
                 </DataGrid.Styles>
                 <DataGrid.Columns>

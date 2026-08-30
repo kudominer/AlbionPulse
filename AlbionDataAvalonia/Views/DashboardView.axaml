@@ -38,22 +38,22 @@
 		</Style>
 
 		<Style Selector="Label.Orange">
-			<Setter Property="Foreground" Value="{StaticResource AFMOrange}" />
+			<Setter Property="Foreground" Value="{DynamicResource AFMOrange}" />
 		</Style>
 		<Style Selector="Border.SectionCard">
-			<Setter Property="Padding" Value="12" />
+			<Setter Property="Padding" Value="14" />
 			<Setter Property="CornerRadius" Value="8" />
 			<Setter Property="BorderThickness" Value="1" />
-			<Setter Property="Background" Value="rgba(255,255,255,0.03)" />
-			<Setter Property="BorderBrush" Value="rgba(255,255,255,0.15)" />
+			<Setter Property="Background" Value="{DynamicResource AFMCardBackground}" />
+			<Setter Property="BorderBrush" Value="{DynamicResource AFMCardBorder}" />
 		</Style>
 		<Style Selector="Border.StatCard">
 			<Setter Property="Padding" Value="10" />
 			<Setter Property="Margin" Value="4" />
 			<Setter Property="CornerRadius" Value="6" />
 			<Setter Property="BorderThickness" Value="1" />
-			<Setter Property="BorderBrush" Value="rgba(255,255,255,0.15)" />
-			<Setter Property="Background" Value="rgba(255,255,255,0.02)" />
+			<Setter Property="BorderBrush" Value="{DynamicResource AFMCardBorder}" />
+			<Setter Property="Background" Value="{DynamicResource AFMCardBackground}" />
 			<Setter Property="MinWidth" Value="220" />
 		</Style>
 		<Style Selector="Border.CompactStatCard">
@@ -64,6 +64,7 @@
 		</Style>
 		<Style Selector="Border.CompactStatCard TextBlock.StatLabel">
 			<Setter Property="FontSize" Value="12" />
+			<Setter Property="Foreground" Value="{DynamicResource AFMTextSecondary}" />
 		</Style>
 		<Style Selector="Border.CompactStatCard TextBlock.StatValue">
 			<Setter Property="FontSize" Value="16" />
@@ -72,12 +73,14 @@
 			<Setter Property="FontSize" Value="16" />
 			<Setter Property="FontWeight" Value="Bold" />
 			<Setter Property="HorizontalAlignment" Value="Center" />
+			<Setter Property="Foreground" Value="{DynamicResource AFMAccentGold}" />
 		</Style>
 		<Style Selector="TextBlock.StatLabel">
 			<Setter Property="FontWeight" Value="DemiBold" />
 			<Setter Property="HorizontalAlignment" Value="Center" />
 			<Setter Property="TextAlignment" Value="Center" />
 			<Setter Property="TextWrapping" Value="Wrap" />
+			<Setter Property="Foreground" Value="{DynamicResource AFMTextSecondary}" />
 		</Style>
 		<Style Selector="TextBlock.StatValue">
 			<Setter Property="FontSize" Value="17" />
@@ -89,13 +92,13 @@
 			<Setter Property="Margin" Value="4" />
 		</Style>
 		<Style Selector="Border.PrivateOrdersCard.PrivateFlipsGlow">
-			<Setter Property="BorderBrush" Value="{StaticResource AFMOrange}" />
+			<Setter Property="BorderBrush" Value="{DynamicResource AFMOrange}" />
 			<Setter Property="Background" Value="rgba(255,167,38,0.12)" />
 			<Setter Property="BoxShadow" Value="0 0 10 1 #8CFFA726" />
 		</Style>
 		<Style Selector="Border.DimmedUploadCard">
 			<Setter Property="Background" Value="rgba(0,0,0,0.22)" />
-			<Setter Property="BorderBrush" Value="rgba(255,255,255,0.07)" />
+			<Setter Property="BorderBrush" Value="{DynamicResource AFMCardBorder}" />
 			<Setter Property="Opacity" Value="0.6" />
 		</Style>
 
@@ -105,33 +108,44 @@
 		<Grid
 			Margin="10,10,10,10"
 			ColumnDefinitions="*"
-			RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto">
+			RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto">
 			<!-- GAMING LAUNCHER HERO CARD -->
 			<Border Grid.Row="0" Margin="0,0,0,16" 
 					Background="{DynamicResource AFMCardBackground}"
-					BorderBrush="{DynamicResource AFMAccentGold}"
+					BorderBrush="{DynamicResource AFMCardBorder}"
 					BorderThickness="1"
 					CornerRadius="10"
-					Padding="16,12">
+					Padding="16,14">
 				<Grid ColumnDefinitions="*,Auto">
 					<StackPanel VerticalAlignment="Center">
-						<StackPanel Orientation="Horizontal" Spacing="8">
-							<Ellipse Width="10" Height="10" 
-									 Fill="{Binding GameStatusBrush}" 
-									 VerticalAlignment="Center" />
+						<StackPanel Orientation="Horizontal" Spacing="10">
+							<Border Width="12" Height="12" CornerRadius="6"
+									Background="{Binding GameStatusBrush}" 
+									VerticalAlignment="Center">
+							</Border>
 							<TextBlock Text="{Binding GameRunningStatusText}" 
-									   FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
+									   FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
 						</StackPanel>
+						<TextBlock Text="{Binding GameStatusSubText}"
+								   FontSize="12" Foreground="{DynamicResource AFMTextSecondary}" Margin="22,2,0,0"
+								   IsVisible="{Binding GameStatusSubText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 						<TextBlock Text="{Binding LauncherMessage}" 
 								   IsVisible="{Binding HasLauncherMessage}"
-								   FontSize="11" Foreground="{DynamicResource AFMAccentGold}" Margin="18,4,0,0" />
+								   FontSize="11" Foreground="{DynamicResource AFMAccentGold}" Margin="22,4,0,0" />
 					</StackPanel>
 
 					<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-						<Button Command="{Binding CreateDesktopShortcutCommand}"
+						<Button Command="{Binding ScanGameCommand}"
 								Padding="10,8" CornerRadius="6"
+								ToolTip.Tip="{DynamicResource Launcher_ScanningProcess}">
+							<StackPanel Orientation="Horizontal" Spacing="4">
+								<TextBlock Text="🔍" VerticalAlignment="Center" />
+							</StackPanel>
+						</Button>
+						<Button Command="{Binding CreateDesktopShortcutCommand}"
+								Padding="12,8" CornerRadius="6"
 								ToolTip.Tip="{DynamicResource Launcher_CreateShortcut}">
-							<TextBlock Text="🖥️ Tạo Shortcut" VerticalAlignment="Center" />
+							<TextBlock Text="{DynamicResource Launcher_ShortcutButton}" VerticalAlignment="Center" />
 						</Button>
 						<Button Command="{Binding LaunchGameCommand}"
 								Background="{DynamicResource AFMAccentGold}"
@@ -160,10 +174,10 @@
 					Grid.Column="0"
 					HorizontalAlignment="Right"
 					VerticalAlignment="Top"
-					BorderBrush="Silver"
+					BorderBrush="{DynamicResource AFMCardBorder}"
 					BorderThickness="2"
 					Classes.RedBlink="{Binding RedBlinking}"
-					CornerRadius="2">
+					CornerRadius="4">
 					<Rectangle
 						Classes="Indicator Red"
 						Classes.RedBlink="{Binding RedBlinking}"
@@ -178,8 +192,9 @@
 					<Label
 						HorizontalAlignment="Center"
 						Content="{Binding UploadQueueSize}"
-						FontSize="24" />
-					<Label HorizontalAlignment="Center" Content="Hàng đợi dữ liệu" />
+						FontSize="24"
+						FontWeight="Bold" />
+					<Label HorizontalAlignment="Center" Content="{DynamicResource Dashboard_QueueData}" Foreground="{DynamicResource AFMTextSecondary}" />
 				</StackPanel>
 
 				<StackPanel
@@ -189,8 +204,9 @@
 					<Label
 						HorizontalAlignment="Center"
 						Content="{Binding RunningTasksCount}"
-						FontSize="24" />
-					<Label HorizontalAlignment="Center" Content="Tác vụ đang chạy" />
+						FontSize="24"
+						FontWeight="Bold" />
+					<Label HorizontalAlignment="Center" Content="{DynamicResource Dashboard_RunningTasks}" Foreground="{DynamicResource AFMTextSecondary}" />
 				</StackPanel>
 
 				<Border
@@ -198,10 +214,10 @@
 					Grid.Column="3"
 					HorizontalAlignment="Left"
 					VerticalAlignment="Top"
-					BorderBrush="Silver"
+					BorderBrush="{DynamicResource AFMCardBorder}"
 					BorderThickness="2"
 					Classes.GreenBlink="{Binding GreenBlinking}"
-					CornerRadius="2">
+					CornerRadius="4">
 					<Rectangle
 						Classes="Indicator Green"
 						Classes.GreenBlink="{Binding GreenBlinking}"
@@ -227,20 +243,20 @@
 					Spacing="4">
 					<TextBlock
 						FontWeight="Bold"
-						Foreground="{StaticResource AFMOrange}"
+						Foreground="{DynamicResource AFMOrange}"
 						Text="Your market orders are encrypted! Go to"
 						TextAlignment="Center"
 						TextWrapping="Wrap" />
 					<TextBlock
 						Cursor="Hand"
 						FontWeight="Bold"
-						Foreground="{StaticResource AFMOrange}"
+						Foreground="{DynamicResource AFMOrange}"
 						PointerReleased="AFMDiscordLink_PointerReleased"
 						Text="AFM Discord"
 						TextDecorations="Underline" />
 					<TextBlock
 						FontWeight="Bold"
-						Foreground="{StaticResource AFMOrange}"
+						Foreground="{DynamicResource AFMOrange}"
 						Text="to understand what's going on."
 						TextAlignment="Center"
 						TextWrapping="Wrap" />
@@ -334,60 +350,78 @@
 					Content="{Binding LocationName}" />
 			</Grid>
 
+			<!-- EMPTY STATES / GUIDES -->
 			<Grid
-				Grid.Row="4"
+				Grid.Row="6"
 				Margin="0,10,0,10"
 				ColumnDefinitions="*"
 				IsVisible="{Binding ShowChangeCity}"
-				RowDefinitions="60">
-				<Label
-					HorizontalAlignment="Center"
-					VerticalAlignment="Center"
-					Content="{Binding ChangeCityText}"
-					FontSize="20"
-					FontWeight="Bold" />
+				RowDefinitions="Auto">
+				<Border Classes="SectionCard" HorizontalAlignment="Center" Padding="24,16" Margin="0,10">
+					<StackPanel HorizontalAlignment="Center" Spacing="8">
+						<TextBlock Text="🗺️" FontSize="28" HorizontalAlignment="Center" />
+						<TextBlock
+							HorizontalAlignment="Center"
+							Text="{Binding ChangeCityText}"
+							FontSize="18"
+							FontWeight="Bold"
+							Foreground="{DynamicResource AFMAccentGold}" />
+					</StackPanel>
+				</Border>
 			</Grid>
 
 			<Grid
-				Grid.Row="5"
-				Margin="0,10,0,10"
+				Grid.Row="7"
 				ColumnDefinitions="*"
 				IsVisible="{Binding ShowGetInGame}"
-				RowDefinitions="60, 30">
-				<Label
-					Grid.Row="0"
-					HorizontalAlignment="Center"
-					VerticalAlignment="Center"
-					Content="{DynamicResource Dashboard_WaitingGame}"
-					FontSize="20"
-					FontWeight="Bold" />
+				RowDefinitions="Auto, Auto">
+				<Border Grid.Row="0" Margin="0,10" Padding="20,16"
+						Background="{DynamicResource AFMCardBackground}"
+						BorderBrush="{DynamicResource AFMCardBorder}"
+						BorderThickness="1"
+						CornerRadius="8"
+						HorizontalAlignment="Stretch">
+					<StackPanel HorizontalAlignment="Center" Spacing="8">
+						<TextBlock Text="⏳" FontSize="32" HorizontalAlignment="Center" />
+						<TextBlock
+							HorizontalAlignment="Center"
+							Text="{DynamicResource Dashboard_WaitingGame}"
+							FontSize="18"
+							FontWeight="Bold"
+							Foreground="{DynamicResource AFMAccentGold}"
+							TextAlignment="Center" />
+					</StackPanel>
+				</Border>
+
 				<Border
 					Grid.Row="1"
-					Margin="0,10,0,0"
-					Padding="10"
-					Background="{DynamicResource ThemeBackgroundBrush}"
-					BorderBrush="{DynamicResource ThemeBorderMidBrush}"
+					Margin="0,8,0,0"
+					Padding="16"
+					Background="{DynamicResource AFMCardBackground}"
+					BorderBrush="{DynamicResource AFMCardBorder}"
 					BorderThickness="1"
-					CornerRadius="6">
+					CornerRadius="8">
 					<StackPanel
 						HorizontalAlignment="Center"
 						VerticalAlignment="Center"
-						Spacing="6">
+						Spacing="8">
 						<TextBlock
 							HorizontalAlignment="Center"
 							FontSize="14"
 							FontWeight="Bold"
-							Text="If you're stuck here, try these recovery steps:"
+							Text="{DynamicResource Dashboard_TroubleshootingTitle}"
 							TextAlignment="Center"
 							TextWrapping="Wrap" />
 						<TextBlock
-							FontSize="14"
-							Text="1. Close the AFM data client (right click the system tray icon to close)."
+							FontSize="13"
+							Foreground="{DynamicResource AFMTextSecondary}"
+							Text="{DynamicResource Dashboard_Step1}"
 							TextAlignment="Center"
 							TextWrapping="Wrap" />
 						<TextBlock
-							FontSize="14"
-							Text="2. Uninstall Winpcap from Windows Control Panel."
+							FontSize="13"
+							Foreground="{DynamicResource AFMTextSecondary}"
+							Text="{DynamicResource Dashboard_Step2}"
 							TextAlignment="Center"
 							TextWrapping="Wrap" />
 						<StackPanel
@@ -395,38 +429,40 @@
 							Orientation="Horizontal"
 							Spacing="4">
 							<TextBlock
-								FontSize="14"
-								Text="3. Install Npcap from"
+								FontSize="13"
+								Foreground="{DynamicResource AFMTextSecondary}"
+								Text="{DynamicResource Dashboard_Step3}"
 								TextAlignment="Center"
 								TextWrapping="Wrap" />
 							<TextBlock
 								VerticalAlignment="Center"
 								Cursor="Hand"
-								FontSize="14"
-								Foreground="{StaticResource AFMOrange}"
+								FontSize="13"
+								Foreground="{DynamicResource AFMAccentGold}"
 								PointerReleased="NpcapLink_PointerReleased"
 								Text="https://npcap.com/#download"
 								TextDecorations="Underline" />
 							<TextBlock
-								FontSize="14"
-								Text="and retry."
+								FontSize="13"
+								Foreground="{DynamicResource AFMTextSecondary}"
+								Text="{DynamicResource Dashboard_Step3_Retry}"
 								TextAlignment="Center"
 								TextWrapping="Wrap" />
 						</StackPanel>
 						<StackPanel
 							HorizontalAlignment="Center"
 							Orientation="Horizontal"
-							Spacing="4">
-							<TextBlock FontSize="14" Text="Need more help? Join our" />
+							Spacing="4"
+							Margin="0,4,0,0">
+							<TextBlock FontSize="13" Foreground="{DynamicResource AFMTextSecondary}" Text="{DynamicResource Dashboard_NeedHelp}" />
 							<TextBlock
 								VerticalAlignment="Center"
 								Cursor="Hand"
-								FontSize="14"
-								Foreground="{StaticResource AFMOrange}"
+								FontSize="13"
+								Foreground="{DynamicResource AFMAccentGold}"
 								PointerReleased="AFMDiscordLink_PointerReleased"
-								Text="Discord"
+								Text="AFM Discord"
 								TextDecorations="Underline" />
-							<TextBlock FontSize="14" Text="for support." />
 						</StackPanel>
 					</StackPanel>
 				</Border>
@@ -434,24 +470,24 @@
 
 			<!--  PUBLIC DATA LINE  -->
 			<Border
-				Grid.Row="3"
+				Grid.Row="4"
 				Margin="0,10,0,10"
 				Classes="SectionCard"
 				IsVisible="{Binding ShowDataUi}">
 				<StackPanel Spacing="8" HorizontalAlignment="Center">
-					<Label Classes="SectionTitle" Content="Public Data (AODP)" />
+					<Label Classes="SectionTitle" Content="{DynamicResource Dashboard_PublicDataTitle}" />
 
 					<WrapPanel HorizontalAlignment="Center" ItemsAlignment="Center">
 						<Border Classes="StatCard">
 							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="Success" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadSuccessCount, StringFormat=N0}" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Success}" />
+								<TextBlock Classes="StatValue" Text="{Binding PublicUploadSuccessCount, StringFormat=N0}" Foreground="{DynamicResource AFMProfitGreen}" />
 							</StackPanel>
 						</Border>
 						<Border Classes="StatCard">
 							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="Failed" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadFailedCount, StringFormat=N0}" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Failed}" />
+								<TextBlock Classes="StatValue" Text="{Binding PublicUploadFailedCount, StringFormat=N0}" Foreground="{DynamicResource AFMLossRed}" />
 							</StackPanel>
 						</Border>
 					</WrapPanel>
@@ -461,7 +497,7 @@
 							Classes="StatCard"
 							Classes.DimmedUploadCard="{Binding UploadToAfmOnly}">
 							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="Market Offers" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_MarketOffers}" />
 								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedMarketOffersCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
@@ -469,14 +505,14 @@
 							Classes="StatCard"
 							Classes.DimmedUploadCard="{Binding UploadToAfmOnly}">
 							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="Market Requests" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_MarketRequests}" />
 								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedMarketRequestsCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
 						<Border Classes="StatCard">
 							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="Gold Histories" />
-								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedGoldHistoriesCount, StringFormat=N0}" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_GoldHistories}" />
+								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedGoldHistoriesCount, StringFormat=N0}" Foreground="{DynamicResource AFMAccentGold}" />
 							</StackPanel>
 						</Border>
 					</WrapPanel>
@@ -484,25 +520,25 @@
 					<WrapPanel HorizontalAlignment="Center" ItemsAlignment="Center">
 						<Border Classes="StatCard CompactStatCard">
 							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="Monthly Histories" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_MonthlyHistories}" />
 								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedMonthlyHistoriesCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
 						<Border Classes="StatCard CompactStatCard">
 							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="Weekly Histories" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_WeeklyHistories}" />
 								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedWeeklyHistoriesCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
 						<Border Classes="StatCard CompactStatCard">
 							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="Daily Histories" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_DailyHistories}" />
 								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedDailyHistoriesCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
 						<Border Classes="StatCard CompactStatCard">
 							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="Bandit Events" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_BanditEvents}" />
 								<TextBlock Classes="StatValue" Text="{Binding PublicUploadedBanditEventsCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
@@ -512,24 +548,24 @@
 
 			<!--  PRIVATE DATA LINE  -->
 			<Border
-				Grid.Row="4"
+				Grid.Row="5"
 				Margin="0,10,0,10"
 				Classes="SectionCard"
 				IsVisible="{Binding ShowDataUi}">
 				<StackPanel Spacing="8" HorizontalAlignment="Center">
-					<Label Classes="SectionTitle" Content="Private Data (AFM)" />
+					<Label Classes="SectionTitle" Content="{DynamicResource Dashboard_PrivateDataTitle}" />
 
 					<WrapPanel HorizontalAlignment="Center" ItemsAlignment="Center">
 						<Border Classes="StatCard">
 							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="Success" />
-								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadSuccessCount, StringFormat=N0}" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Success}" />
+								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadSuccessCount, StringFormat=N0}" Foreground="{DynamicResource AFMProfitGreen}" />
 							</StackPanel>
 						</Border>
 						<Border Classes="StatCard">
 							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="Failed" />
-								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadFailedCount, StringFormat=N0}" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Failed}" />
+								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadFailedCount, StringFormat=N0}" Foreground="{DynamicResource AFMLossRed}" />
 							</StackPanel>
 						</Border>
 					</WrapPanel>
@@ -540,7 +576,7 @@
 							Classes.PrivateFlipsGlow="{Binding UploadToAfmOnly}"
 							Classes.DimmedUploadCard="{Binding !UploadToAfmOnly}">
 							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="Market Offers" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_MarketOffers}" />
 								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedMarketOffersCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
@@ -549,7 +585,7 @@
 							Classes.PrivateFlipsGlow="{Binding UploadToAfmOnly}"
 							Classes.DimmedUploadCard="{Binding !UploadToAfmOnly}">
 							<StackPanel Spacing="4">
-								<TextBlock Classes="StatLabel" Text="Market Requests" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_MarketRequests}" />
 								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedMarketRequestsCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
@@ -558,25 +594,25 @@
 					<WrapPanel HorizontalAlignment="Center" ItemsAlignment="Center">
 						<Border Classes="StatCard CompactStatCard">
 							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="Specs" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Specs}" />
 								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedAchievementsCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
 						<Border Classes="StatCard CompactStatCard">
 							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="Global Multipliers" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_GlobalMultipliers}" />
 								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedGlobalMultipliersCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
 						<Border Classes="StatCard CompactStatCard">
 							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="EMV" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_EMV}" />
 								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedItemEstimatedMarketValuesCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>
 						<Border Classes="StatCard CompactStatCard">
 							<StackPanel Spacing="2">
-								<TextBlock Classes="StatLabel" Text="Festivities" />
+								<TextBlock Classes="StatLabel" Text="{DynamicResource Dashboard_Festivities}" />
 								<TextBlock Classes="StatValue" Text="{Binding PrivateUploadedFestivitiesCount, StringFormat=N0}" />
 							</StackPanel>
 						</Border>

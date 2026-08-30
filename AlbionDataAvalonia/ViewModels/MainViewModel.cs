@@ -62,14 +62,54 @@ public partial class MainViewModel : ViewModelBase
     private bool isGameRunning;
 
     [ObservableProperty]
+    private bool isSearchingGame;
+
+    [ObservableProperty]
     private string launcherMessage = string.Empty;
 
     [ObservableProperty]
     private bool hasLauncherMessage;
 
-    public IBrush GameStatusBrush => IsGameRunning ? Brush.Parse("#10B981") : Brush.Parse("#71717A");
-    public string GameRunningStatusText => IsGameRunning ? "Albion Online đang chạy" : "Albion Online chưa mở";
+    public IBrush GameStatusBrush => IsGameRunning 
+        ? Brush.Parse("#10B981") 
+        : (IsSearchingGame ? Brush.Parse("#F59E0B") : Brush.Parse("#71717A"));
 
+    public string GameRunningStatusText => IsGameRunning 
+        ? GetResourceString("Launcher_GameRunning", "Albion Online đang chạy") 
+        : (IsSearchingGame 
+            ? GetResourceString("Launcher_GameSearching", "Đang dò tìm Albion Online...") 
+            : GetResourceString("Launcher_GameStopped", "Albion Online chưa mở"));
+
+    public string GameStatusSubText => IsGameRunning
+        ? (_playerState?.IsInGame == true ? (_playerState.Location.FriendlyName) : GetResourceString("Dashboard_GameConnected", "Đã kết nối"))
+        : (IsSearchingGame ? GetResourceString("Launcher_ScanningProcess", "Đang quét tiến trình game...") : string.Empty);
+
+    partial void OnIsGameRunningChanged(bool value)
+    {
+        if (value)
+        {
+            IsSearchingGame = false;
+        }
+        OnPropertyChanged(nameof(GameRunningStatusText));
+        OnPropertyChanged(nameof(GameStatusBrush));
+        OnPropertyChanged(nameof(GameStatusSubText));
+    }
+
+    partial void OnIsSearchingGameChanged(bool value)
+    {
+        OnPropertyChanged(nameof(GameRunningStatusText));
+        OnPropertyChanged(nameof(GameStatusBrush));
+        OnPropertyChanged(nameof(GameStatusSubText));
+    }
+
+    private static string GetResourceString(string key, string fallback)
+    {
+        if (Avalonia.Application.Current != null && Avalonia.Application.Current.TryGetResource(key, null, out var value) && value is string str)
+        {
+            return str;
+        }
+        return fallback;
+    }
 
     [ObservableProperty]
     private string appVersion;
@@ -720,10 +760,39 @@ public partial class MainViewModel : ViewModelBase
     {
         if (_gameLauncherService != null)
         {
+            IsSearchingGame = true;
             _gameLauncherService.LaunchGame(out var msg);
             LauncherMessage = msg;
-            HasLauncherMessage = true;
+            HasLauncherMessage = !string.IsNullOrWhiteSpace(msg);
             IsGameRunning = _gameLauncherService.IsGameRunning;
+            if (IsGameRunning)
+            {
+                IsSearchingGame = false;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ScanGame()
+    {
+        if (_gameLauncherService != null)
+        {
+            IsSearchingGame = true;
+            var running = _gameLauncherService.CheckIsGameRunning();
+            IsGameRunning = running;
+            if (!running)
+            {
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                timer.Tick += (s, e) =>
+                {
+                    timer.Stop();
+                    if (!IsGameRunning)
+                    {
+                        IsSearchingGame = false;
+                    }
+                };
+                timer.Start();
+            }
         }
     }
 
@@ -734,7 +803,7 @@ public partial class MainViewModel : ViewModelBase
         {
             _gameLauncherService.CreateDesktopShortcut(out var msg);
             LauncherMessage = msg;
-            HasLauncherMessage = true;
+            HasLauncherMessage = !string.IsNullOrWhiteSpace(msg);
         }
     }
 

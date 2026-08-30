@@ -66,19 +66,52 @@
     <x:String x:Key="Dashboard_ActiveCharacter">Active Character</x:String>
     <x:String x:Key="Dashboard_CurrentZone">Current Zone</x:String>
     <x:String x:Key="Dashboard_MarketStats">Market Statistics</x:String>
+    <x:String x:Key="Dashboard_QueueData">Upload Queue</x:String>
+    <x:String x:Key="Dashboard_RunningTasks">Running Tasks</x:String>
+    <x:String x:Key="Dashboard_TroubleshootingTitle">If you're stuck here, try these recovery steps:</x:String>
+    <x:String x:Key="Dashboard_Step1">1. Close the AFM data client (right click the system tray icon to close).</x:String>
+    <x:String x:Key="Dashboard_Step2">2. Uninstall Winpcap from Windows Control Panel (if installed).</x:String>
+    <x:String x:Key="Dashboard_Step3">3. Install Npcap from</x:String>
+    <x:String x:Key="Dashboard_Step3_Retry">and retry.</x:String>
+    <x:String x:Key="Dashboard_NeedHelp">Need more help? Join our Discord for support:</x:String>
+    <x:String x:Key="Dashboard_PublicDataTitle">Public Data (AODP)</x:String>
+    <x:String x:Key="Dashboard_PrivateDataTitle">Private Data (AFM)</x:String>
+    <x:String x:Key="Dashboard_Success">Success</x:String>
+    <x:String x:Key="Dashboard_Failed">Failed</x:String>
+    <x:String x:Key="Dashboard_MarketOffers">Market Offers</x:String>
+    <x:String x:Key="Dashboard_MarketRequests">Market Requests</x:String>
+    <x:String x:Key="Dashboard_GoldHistories">Gold Histories</x:String>
+    <x:String x:Key="Dashboard_MonthlyHistories">Monthly Histories</x:String>
+    <x:String x:Key="Dashboard_WeeklyHistories">Weekly Histories</x:String>
+    <x:String x:Key="Dashboard_DailyHistories">Daily Histories</x:String>
+    <x:String x:Key="Dashboard_BanditEvents">Bandit Events</x:String>
+    <x:String x:Key="Dashboard_Specs">Specs</x:String>
+    <x:String x:Key="Dashboard_GlobalMultipliers">Global Multipliers</x:String>
+    <x:String x:Key="Dashboard_EMV">EMV</x:String>
+    <x:String x:Key="Dashboard_Festivities">Festivities</x:String>
+
     <x:String x:Key="Launcher_PlayGame">🚀 Launch Albion Online</x:String>
-    <x:String x:Key="Launcher_GameRunning">Game is running</x:String>
-    <x:String x:Key="Launcher_GameStopped">Game not detected</x:String>
+    <x:String x:Key="Launcher_GameRunning">Albion Online is running</x:String>
+    <x:String x:Key="Launcher_GameSearching">Searching for Albion Online...</x:String>
+    <x:String x:Key="Launcher_GameStopped">Albion Online not detected</x:String>
     <x:String x:Key="Launcher_CreateShortcut">Create Desktop Shortcut</x:String>
+    <x:String x:Key="Launcher_ShortcutButton">🖥️ Create Shortcut</x:String>
+    <x:String x:Key="Launcher_ScanningProcess">Scanning game process...</x:String>
     <x:String x:Key="Launcher_GamePath">Albion Online Executable Path (.exe)</x:String>
     <x:String x:Key="Launcher_AutoDetect">Auto-Detect</x:String>
     <x:String x:Key="Launcher_Browse">Browse...</x:String>
     <x:String x:Key="Launcher_AutoConnectSetting">Auto-connect and capture packets on game start</x:String>
     <x:String x:Key="Launcher_NotificationSetting">Show notifications when game is detected</x:String>
+    <x:String x:Key="Launcher_SettingsSection">Albion Online Smart Launcher Configuration</x:String>
+    <x:String x:Key="Launcher_GamePathWatermark">e.g., C:\Program Files\AlbionOnline\game\Albion-Online.exe</x:String>
 
     <!-- Flip Profit Analyzer -->
     <x:String x:Key="Flip_Title">Local Flip Profit Analyzer</x:String>
+    <x:String x:Key="Flip_Desc">Analyze and track profits from market flips stored locally</x:String>
+    <x:String x:Key="Flip_Refresh">Refresh</x:String>
+    <x:String x:Key="Flip_SearchWatermark">Search item...</x:String>
     <x:String x:Key="Flip_CrossCityToggle">Allow Cross-City Matching</x:String>
+    <x:String x:Key="Flip_CrossCityTooltip">Enable to match buy transactions in one city with sell transactions in another</x:String>
     <x:String x:Key="Flip_TotalProfit">Total Net Profit</x:String>
     <x:String x:Key="Flip_AvgROI">Average ROI</x:String>
     <x:String x:Key="Flip_WinRate">Win Rate</x:String>
@@ -95,8 +128,27 @@
     <x:String x:Key="Flip_ROIColumn">ROI (%)</x:String>
     <x:String x:Key="Flip_EstTax">Est. Tax</x:String>
     <x:String x:Key="Flip_HoldTime">Hold Duration</x:String>
+    <x:String x:Key="Flip_Amount">Amount</x:String>
+    <x:String x:Key="Flip_BuyLocationCol">Buy Location</x:String>
+    <x:String x:Key="Flip_SellLocationCol">Sell Location</x:String>
+    <x:String x:Key="Flip_BuyPrice">Buy Price</x:String>
+    <x:String x:Key="Flip_SellPrice">Sell Price</x:String>
+    <x:String x:Key="Flip_HoldTimeCol">Hold Duration</x:String>
+    <x:String x:Key="Flip_SellDateCol">Sell Date</x:String>
+    <x:String x:Key="Flip_AmountRemaining">Remaining Amount</x:String>
+    <x:String x:Key="Flip_StorageLocation">Storage Location</x:String>
+    <x:String x:Key="Flip_AvgBuyPrice">Avg Buy Price</x:String>
+    <x:String x:Key="Flip_TotalInvested">Total Open Capital</x:String>
+    <x:String x:Key="Flip_FirstBuyDate">First Buy</x:String>
+    <x:String x:Key="Flip_LastBuyDate">Last Buy</x:String>
     <x:String x:Key="Flip_NoData">No flip transactions recorded yet. Trade on the market to capture data!</x:String>
     <x:String x:Key="Flip_InventoryEmpty">No open inventory from prior buy orders.</x:String>
+
+    <!-- Empty States -->
+    <x:String x:Key="Trades_EmptyState">No trades currently displayed. Click 'Load' to retrieve trade records or trade in-game.</x:String>
+    <x:String x:Key="Mails_EmptyState">No market mails currently displayed. Click 'Load' to retrieve mail records.</x:String>
+    <x:String x:Key="Gathering_EmptyLive">No resources gathered in the current session. Start gathering in-game to track live statistics!</x:String>
+    <x:String x:Key="Legendary_EmptyState">No awakened/legendary items matching the current filter.</x:String>
 
     <!-- Settings -->
     <x:String x:Key="Settings_Title">Application Settings</x:String>

@@ -444,14 +444,15 @@ public partial class App : Application
         vm.ShowMainWindow();
     }
 
+    private static Mutex? _mutex;
+
     private void CheckAppAlreadyRunning()
     {
-        var currentProcess = Process.GetCurrentProcess();
-        var runningProcess = Process.GetProcesses().FirstOrDefault(p => p.Id != currentProcess.Id && p.ProcessName.Equals(currentProcess.ProcessName, StringComparison.Ordinal));
+        _mutex = new Mutex(true, "AlbionPulse", out bool isNew);
 
-        if (runningProcess != null)
+        if (!isNew)
         {
-            currentProcess.Kill();
+            ShutdownApplication();
         }
     }
 }
