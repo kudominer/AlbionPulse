@@ -68,3 +68,21 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
   - Không có Premium: 5.0% Setup Fee + 8.0% Sales Tax = **13.0%**.
 - **Lợi nhuận ròng (Net Profit):** `Doanh thu bán - Thuế bán - Chi phí mua`.
 - **Tỷ suất lợi nhuận (ROI):** `(Net Profit / Chi phí mua) × 100%`.
+
+---
+
+## 4. Hệ sinh thái Khởi động Thông minh & Tự động Kết nối (Smart Launcher & Auto-Connect)
+
+### Mục đích
+- Đảm bảo người dùng không bao giờ bị quên bật app khi chơi game, hỗ trợ mở game 1-chạm đồng bộ và tự động điều tiết tài nguyên máy tính.
+
+### Các thành phần chính
+1. **Game Process Watcher (Bộ giám sát tiến trình):**
+   - Định kỳ kiểm tra sự xuất hiện của tiến trình `Albion-Online`, `Albion-Online_BE`, hoặc `AlbionLauncher`.
+   - Khi phát hiện game bật: Tự động đánh thức Packet Sniffer, làm mới trạng thái Dashboard và gửi thông báo kết nối.
+   - Khi game tắt: Tự động đưa Sniffer vào chế độ Idle (ngủ tiết kiệm CPU/RAM).
+2. **One-Click Game Launcher (Khởi chạy 1-chạm):**
+   - Tự động dò tìm file thực thi game qua Registry Windows (Steam/Standalone) hoặc các đường dẫn chuẩn (`C:\Program Files\AlbionOnline\game\Albion-Online.exe`, `...\steamapps\common\Albion Online\...`).
+   - Cung cấp nút bấm Gaming trên Dashboard để mở game ngay lập tức.
+3. **Desktop Shortcut Generator (Tạo Shortcut Thông minh):**
+   - Tự động tạo file shortcut hoặc script tiện ích ngoài màn hình Desktop (`AlbionPulse & Game.lnk`) giúp mở cả công cụ và game trong 1 cú click chuột.

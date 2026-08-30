@@ -56,6 +56,20 @@ public partial class MainViewModel : ViewModelBase
     private readonly LegendaryViewModel _legendaryViewModel;
     private readonly Uploader _uploader;
     private readonly AuthService _authService;
+    private readonly AlbionDataAvalonia.Launcher.GameLauncherService? _gameLauncherService;
+
+    [ObservableProperty]
+    private bool isGameRunning;
+
+    [ObservableProperty]
+    private string launcherMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool hasLauncherMessage;
+
+    public IBrush GameStatusBrush => IsGameRunning ? Brush.Parse("#10B981") : Brush.Parse("#71717A");
+    public string GameRunningStatusText => IsGameRunning ? "Albion Online đang chạy" : "Albion Online chưa mở";
+
 
     [ObservableProperty]
     private string appVersion;
@@ -262,7 +276,7 @@ public partial class MainViewModel : ViewModelBase
         SidebarStatusItems.Add(SidebarStatusItem.Ok("Ready", "Capture state looks ready."));
     }
 
-    public MainViewModel(NetworkListenerService networkListener, PlayerState playerState, PlayerIdentityService playerIdentityService, SettingsManager settingsManager, SettingsViewModel settingsViewModel, LogsViewModel logsViewModel, MailsViewModel mailsViewModel, TradesViewModel tradesViewModel, FlipProfitViewModel flipProfitViewModel, CombatViewModel combatViewModel, GatheringViewModel gatheringViewModel, LootViewModel lootViewModel, LegendaryViewModel legendaryViewModel, Uploader uploader, AuthService authService)
+    public MainViewModel(NetworkListenerService networkListener, PlayerState playerState, PlayerIdentityService playerIdentityService, SettingsManager settingsManager, SettingsViewModel settingsViewModel, LogsViewModel logsViewModel, MailsViewModel mailsViewModel, TradesViewModel tradesViewModel, FlipProfitViewModel flipProfitViewModel, CombatViewModel combatViewModel, GatheringViewModel gatheringViewModel, LootViewModel lootViewModel, LegendaryViewModel legendaryViewModel, Uploader uploader, AuthService authService, AlbionDataAvalonia.Launcher.GameLauncherService? gameLauncherService = null)
     {
         _playerState = playerState;
         _playerIdentityService = playerIdentityService;
@@ -279,6 +293,21 @@ public partial class MainViewModel : ViewModelBase
         _legendaryViewModel = legendaryViewModel;
         _uploader = uploader;
         _authService = authService;
+        _gameLauncherService = gameLauncherService;
+
+        if (_gameLauncherService != null)
+        {
+            IsGameRunning = _gameLauncherService.IsGameRunning;
+            _gameLauncherService.GameRunningStateChanged += state =>
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    IsGameRunning = state;
+                    OnPropertyChanged(nameof(GameRunningStatusText));
+                    OnPropertyChanged(nameof(GameStatusBrush));
+                });
+            };
+        }
 
         LocationName = _playerState.Location.FriendlyName;
         PlayerName = _playerState.PlayerName;
@@ -682,6 +711,30 @@ public partial class MainViewModel : ViewModelBase
                 desktop.MainWindow.Show();
                 desktop.MainWindow.Activate();
             }
+        }
+    }
+
+    
+    [RelayCommand]
+    private void LaunchGame()
+    {
+        if (_gameLauncherService != null)
+        {
+            _gameLauncherService.LaunchGame(out var msg);
+            LauncherMessage = msg;
+            HasLauncherMessage = true;
+            IsGameRunning = _gameLauncherService.IsGameRunning;
+        }
+    }
+
+    [RelayCommand]
+    private void CreateDesktopShortcut()
+    {
+        if (_gameLauncherService != null)
+        {
+            _gameLauncherService.CreateDesktopShortcut(out var msg);
+            LauncherMessage = msg;
+            HasLauncherMessage = true;
         }
     }
 

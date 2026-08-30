@@ -29,9 +29,42 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly AuthService? authService;
     private readonly AFMUploader? afmUploader;
     private readonly DatabaseBackupService? databaseBackupService;
+    private readonly AlbionDataAvalonia.Launcher.GameLauncherService? _gameLauncherService;
 
     [ObservableProperty]
     private UserSettings userSettings;
+
+
+    [ObservableProperty]
+    private string launcherSettingsStatus = string.Empty;
+
+    [RelayCommand]
+    private void AutoDetectGamePath()
+    {
+        if (_gameLauncherService != null)
+        {
+            var detected = _gameLauncherService.DetectGameExecutablePath();
+            if (!string.IsNullOrWhiteSpace(detected))
+            {
+                UserSettings.GameExecutablePath = detected;
+                LauncherSettingsStatus = $"Đã tìm thấy: {detected}";
+            }
+            else
+            {
+                LauncherSettingsStatus = "Không tìm thấy game tự động. Hãy nhập đường dẫn thủ công.";
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void CreateDesktopShortcutFromSettings()
+    {
+        if (_gameLauncherService != null)
+        {
+            _gameLauncherService.CreateDesktopShortcut(out var msg);
+            LauncherSettingsStatus = msg;
+        }
+    }
 
     public bool IsVietnamese
     {
@@ -158,7 +191,8 @@ public partial class SettingsViewModel : ViewModelBase
         CombatTrackerService combatTracker,
         AuthService authService,
         AFMUploader afmUploader,
-        DatabaseBackupService databaseBackupService)
+        DatabaseBackupService databaseBackupService,
+        AlbionDataAvalonia.Launcher.GameLauncherService? gameLauncherService = null)
     {
         _settingsManager = settingsManager;
         _playerState = playerState;
@@ -166,6 +200,7 @@ public partial class SettingsViewModel : ViewModelBase
         this.authService = authService;
         this.afmUploader = afmUploader;
         this.databaseBackupService = databaseBackupService;
+        this._gameLauncherService = gameLauncherService;
 
         UserSettings = _settingsManager.UserSettings;
         PendingCombatEncounterRetentionLimit = UserSettings.CombatEncounterRetentionLimit;

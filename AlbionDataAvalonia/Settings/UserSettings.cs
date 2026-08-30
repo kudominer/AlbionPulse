@@ -349,6 +349,51 @@ public class UserSettings : INotifyPropertyChanged
         }
     }
 
+    private string gameExecutablePath = string.Empty;
+    public string GameExecutablePath
+    {
+        get => gameExecutablePath;
+        set
+        {
+            if (gameExecutablePath != value)
+            {
+                gameExecutablePath = value;
+                OnPropertyChanged(nameof(GameExecutablePath));
+                Log.Information("Game executable path set to {GameExecutablePath}", gameExecutablePath);
+            }
+        }
+    }
+
+    private bool autoConnectOnGameStart = true;
+    public bool AutoConnectOnGameStart
+    {
+        get => autoConnectOnGameStart;
+        set
+        {
+            if (autoConnectOnGameStart != value)
+            {
+                autoConnectOnGameStart = value;
+                OnPropertyChanged(nameof(AutoConnectOnGameStart));
+                Log.Information("Auto connect on game start set to {AutoConnectOnGameStart}", autoConnectOnGameStart);
+            }
+        }
+    }
+
+    private bool showConnectionNotifications = true;
+    public bool ShowConnectionNotifications
+    {
+        get => showConnectionNotifications;
+        set
+        {
+            if (showConnectionNotifications != value)
+            {
+                showConnectionNotifications = value;
+                OnPropertyChanged(nameof(ShowConnectionNotifications));
+                Log.Information("Show connection notifications set to {ShowConnectionNotifications}", showConnectionNotifications);
+            }
+        }
+    }
+
     protected virtual void OnPropertyChanged(string propertyName)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

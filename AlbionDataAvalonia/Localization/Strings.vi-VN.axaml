@@ -57,7 +57,7 @@
     <x:String x:Key="Common_Portfolio">Portfolio</x:String>
     <x:String x:Key="Common_SetQuality">Chỉnh Quality</x:String>
 
-    <!-- Dashboard -->
+    <!-- Dashboard & Launcher -->
     <x:String x:Key="Dashboard_Title">Bảng điều khiển AlbionPulse</x:String>
     <x:String x:Key="Dashboard_WaitingGame">Đang đợi game... Hãy đăng nhập vào Albion Online</x:String>
     <x:String x:Key="Dashboard_GameConnected">Đã kết nối với Albion Online</x:String>
@@ -66,6 +66,15 @@
     <x:String x:Key="Dashboard_ActiveCharacter">Nhân vật đang chơi</x:String>
     <x:String x:Key="Dashboard_CurrentZone">Khu vực (Zone)</x:String>
     <x:String x:Key="Dashboard_MarketStats">Thống kê Market</x:String>
+    <x:String x:Key="Launcher_PlayGame">🚀 Khởi chạy Albion Online</x:String>
+    <x:String x:Key="Launcher_GameRunning">Game đang hoạt động</x:String>
+    <x:String x:Key="Launcher_GameStopped">Game chưa khởi chạy</x:String>
+    <x:String x:Key="Launcher_CreateShortcut">Tạo Shortcut Desktop</x:String>
+    <x:String x:Key="Launcher_GamePath">Đường dẫn Albion Online (.exe)</x:String>
+    <x:String x:Key="Launcher_AutoDetect">Tự động dò tìm</x:String>
+    <x:String x:Key="Launcher_Browse">Chọn file...</x:String>
+    <x:String x:Key="Launcher_AutoConnectSetting">Tự động kết nối và bắt gói tin khi game mở</x:String>
+    <x:String x:Key="Launcher_NotificationSetting">Hiển thị thông báo khi phát hiện game</x:String>
 
     <!-- Flip Profit Analyzer -->
     <x:String x:Key="Flip_Title">Phân tích Lợi nhuận Flip (Local Flip Analyzer)</x:String>

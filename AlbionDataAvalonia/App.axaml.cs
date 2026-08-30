@@ -151,6 +151,9 @@ public partial class App : Application
         var gatheringTracker = services.GetRequiredService<GatheringTrackerService>();
 
         //CONFIGURE AUTHENTICATED BACKENDS BEFORE VIEWMODELS SUBSCRIBE TO LOGIN CHANGES
+        var gameLauncher = services.GetRequiredService<AlbionDataAvalonia.Launcher.GameLauncherService>();
+        gameLauncher.StartProcessWatcher();
+
         afmUploader.Initialize();
         emvBackendLoader.Initialize();
 
@@ -487,6 +490,7 @@ public static class ServiceCollectionExtensions
         collection.AddSingleton<LegendaryItemTrackerService>();
         collection.AddSingleton<LegendarySaleService>();
         collection.AddSingleton<WindowsStartupService>();
+        collection.AddSingleton<AlbionDataAvalonia.Launcher.GameLauncherService>();
         collection.AddSingleton<DatabaseBackupService>();
 
         collection.AddSingleton<MainViewModel>();
