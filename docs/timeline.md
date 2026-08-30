@@ -56,6 +56,7 @@
 | **30/08/2026 16:00** | Merge Vòng 1 lên master | ✅ Hoàn thành | `6e2ee8c`: Build 0 Error |
 | **30/08/2026 16:30** | Thiết lập Chính sách Compliance & Ban-Risk | ✅ Hoàn thành | `69f02dd`: Cắm AGENTS.md, RULES, `docs/compliance.md` |
 | **30/08/2026 17:30** | Vòng 2 (Compliance): Tắt hoàn toàn Upload | ✅ Hoàn thành | `9c7b2c4` (Agy) + `9478615` (Omp), merge `067a864`: Build 0 Error, app KHÔNG còn gửi dữ liệu lên |
+| **30/08/2026 18:00** | Fix "Fail all" giá Market trên Dashboard | ✅ Hoàn thành | `4febf33`: Đếm số item có giá từ cache game (bỏ phụ thuộc upload/login), build 0 Error |
 
 ---
 
@@ -148,6 +149,8 @@ AlbionDataAvalonia/
   8. ✅ **Tắt hoàn toàn dữ liệu gửi lên:** `AFMUploader.cs` + `Uploader.cs` thành no-op (mọi `Upload`/`UploadData`/`UploadWithPow` không gửi HTTP, bỏ giải PoW); `UploadSpecsToAfm` khóa cứng `false`. **Giữ nguyên 100% dữ liệu tải về** (GET: giá, ảnh, mob, map, update check). (Agy, merge `067a864`)
   9. ✅ **Xóa hẳn mục "Uploads"/"Sharing"** khỏi giao diện Cài đặt; dọn code-behind & ViewModel (bỏ timer PoW). (Omp)
   10. ✅ **Chính sách Albion Compliance & Ban-Risk** được cắm vào `AGENTS.md` (repo + `.gemini/config`), `RULES_AGY.md`, `RULES_OMP.md`, `docs/compliance.md` — áp dụng **mọi tính năng hiện tại & tương lai**, mọi phiên, mọi Agent.
+- **Đã hoàn thành Hotfix (sau Vòng 2):**
+  11. ✅ **Fix "Fail all" giá Market trên Dashboard:** Nguyên nhân — con số "số item đã lấy được giá" (`PrivateUploadedItemEstimatedMarketValuesCount`) trước đây tăng **chỉ khi upload EMV thành công**; sau khi tắt upload thành no-op (trả `Failed`), handler đếm thoát sớm nên con số kẹt ở `0` → biểu hiện "fail all". Đã chuyển sang **đếm trực tiếp từ cache `ItemEstimatedMarketValueService`** (dữ liệu game vẫn về độc lập với login/upload). Không phụ thuộc đăng nhập, không cần bật lại upload — giữ 100% tuân thủ. Commit `4febf33`, build 0 Error.
 - **Trạng thái build:** Solution build **0 Error** (master sau merge). Chưa test runtime chạy app đầy đủ sau Vòng 2 (đề nghị mở app thử: UI không còn mục Uploads; không còn gửi dữ liệu lên).
 
 ### B. Bối cảnh & Dự định Tiếp theo của User (Immediate User Intent & Next Actions)
