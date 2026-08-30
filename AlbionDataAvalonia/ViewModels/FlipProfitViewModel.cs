@@ -130,14 +130,34 @@ public partial class FlipProfitViewModel : ViewModelBase
         _marketArbitrageService = marketArbitrageService;
 
         crossCity = _settingsManager.UserSettings.FlipCrossCity;
+        // AlbionLocations is filled asynchronously AFTER the shell (and this ViewModel) are
+        // constructed, so the market dropdowns are empty on first pass. Subscribe to the
+        // LocationsReady event and also self-check immediately in case it already fired.
         InitializeScanner();
+        AlbionLocations.LocationsReady += OnLocationsReady;
         _tradeService.OnTradeAdded += OnTradeAdded;
         _tradeService.OnMarketOrdersChanged += OnMarketOrdersChanged;
+    }
+
+    private void OnLocationsReady()
+    {
+        Dispatcher.UIThread.Post(InitializeScanner);
     }
 
     private void InitializeScanner()
     {
         var markets = AlbionLocations.GetMarketLocations();
+        if (markets.Count == 0)
+        {
+            // Locations not loaded yet (race at startup) — keep current selection, retry later.
+            if (BuyLocationOptions.Count > 0 || SellLocationOptions.Count > 0)
+            {
+                // Provider went empty at runtime (e.g. reload) — do not wipe user's selection.
+                return;
+            }
+            return;
+        }
+
         var buyNames = markets.Select(m => m.FriendlyName).ToList();
         var sellNames = markets.Select(m => m.FriendlyName).ToList();
         BuyLocationOptions = new ObservableCollection<string>(buyNames);
@@ -164,10 +184,22 @@ public partial class FlipProfitViewModel : ViewModelBase
 
     private int? GetSelectedMarketId(string selectedFriendlyName)
     {
-        return AlbionLocations.GetMarketLocations()
+        if (string.IsNullOrWhiteSpace(selectedFriendlyName))
+        {
+            return null;
+        }
+
+        var byName = AlbionLocations.GetMarketLocations()
             .Where(m => string.Equals(m.FriendlyName, selectedFriendlyName, StringComparison.OrdinalIgnoreCase))
             .Select(m => m.IdInt)
             .FirstOrDefault();
+        if (byName.HasValue)
+        {
+            return byName;
+        }
+
+        // Fallback: allow the numeric location id (e.g. "3005") to be selected / resolved.
+        return int.TryParse(selectedFriendlyName, out var id) ? id : null;
     }
 
     private void OnTradeAdded(Trade trade)

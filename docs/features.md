@@ -83,6 +83,11 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
   — đủ giữ cả offers + requests của một phiên lướt 2 chợ, không đá nhau.
 - **Dữ liệu:** chỉ đọc từ `TradeService.GetMarketOrdersSnapshot()` (cache chợ capture thụ động) —
   hoàn toàn cục bộ, **không gọi mạng, không upload** (Compliance).
+- **Khởi tạo dropdown (chống race):** `AlbionLocations` tải CDN **bất đồng bộ sau shell**; nếu
+  `FlipProfitViewModel` đọc danh sách chợ lúc đó sẽ ra **rỗng** → dropdown trống → quét chợ 0 cơ hội
+  dù dữ liệu đầy đủ. Fix: `AlbionLocations` phát **event `LocationsReady`** ngay khi tải xong;
+  ViewModel subscribe và **repin `Mua tại`/`Bán tại`** trên UI thread; `GetSelectedMarketId` có
+  fallback parse số (3005/3003). Không gọi mạng thêm — chỉ chờ dữ liệu sẵn sàng.
 
 ---
 

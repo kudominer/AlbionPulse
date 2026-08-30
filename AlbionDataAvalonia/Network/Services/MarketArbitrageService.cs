@@ -48,6 +48,7 @@ public class MarketArbitrageService
         var snapshot = _tradeService.GetMarketOrdersSnapshot();
         if (snapshot.Count == 0)
         {
+            Log.Debug("Market arbitrage: snapshot empty (buy {BuyId}, sell {SellId})", buyMarketLocationId, sellMarketLocationId);
             return Array.Empty<ArbitrageOpportunity>();
         }
 
@@ -55,6 +56,12 @@ public class MarketArbitrageService
         var sellMarketName = GetMarketName(sellMarketLocationId);
 
         var opportunities = new List<ArbitrageOpportunity>();
+
+        // Diagnostic counters to verify the captured data actually lines up with the
+        // selected buy/sell markets. Helps catch location-assignment regressions.
+        int offersAtBuyMarket = 0;
+        int requestsAtSellMarket = 0;
+        int ignoredUnknownLocation = 0;
 
         var groups = snapshot
             .GroupBy(o => (o.ItemTypeId, o.QualityLevel, o.EnchantmentLevel));
@@ -77,6 +84,7 @@ public class MarketArbitrageService
 
                 if (order.AuctionType == AuctionType.offer && marketId == buyMarketLocationId)
                 {
+                    offersAtBuyMarket++;
                     if (buyUnitPrice == null || order.UnitPriceSilver < buyUnitPrice.Value)
                     {
                         buyUnitPrice = order.UnitPriceSilver;
@@ -85,11 +93,16 @@ public class MarketArbitrageService
                 }
                 else if (order.AuctionType == AuctionType.request && marketId == sellMarketLocationId)
                 {
+                    requestsAtSellMarket++;
                     if (sellUnitPrice == null || order.UnitPriceSilver > sellUnitPrice.Value)
                     {
                         sellUnitPrice = order.UnitPriceSilver;
                         requestAmount = order.Amount;
                     }
+                }
+                else
+                {
+                    ignoredUnknownLocation++;
                 }
             }
 
@@ -124,8 +137,10 @@ public class MarketArbitrageService
             });
         }
 
-        Log.Debug("Market arbitrage: computed {Count} opportunities (buy market {BuyId}, sell market {SellId})",
-            opportunities.Count, buyMarketLocationId, sellMarketLocationId);
+        Log.Debug("Market arbitrage: computed {Count} opportunities (buy market {BuyId} {BuyName}, sell market {SellId} {SellName}; " +
+            "snapshot {SnapshotCount}, offers@buy {OffersAtBuy}, requests@sell {RequestsAtSell}, ignored {Ignored})",
+            opportunities.Count, buyMarketLocationId, buyMarketName, sellMarketLocationId, sellMarketName,
+            snapshot.Count, offersAtBuyMarket, requestsAtSellMarket, ignoredUnknownLocation);
 
         return opportunities
             .OrderByDescending(o => o.NetProfitSilver)

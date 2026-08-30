@@ -62,6 +62,13 @@ namespace AlbionDataAvalonia.Locations
         public static AlbionLocation Unknown { get; } = new AlbionLocation("-0002", "Unknown", "Unknown");
         public static AlbionLocation Unset { get; } = new AlbionLocation("-0001", "Unset", "Unset");
 
+        /// <summary>
+        /// Published once after network/CDN reference data has been downloaded and parsed,
+        /// making <see cref="GetMarketLocations"/> dependable. Subscribers should ALSO self-check,
+        /// because a late subscriber may attach after this has already fired for this run.
+        /// </summary>
+        public static event Action? LocationsReady;
+
         public static async Task InitializeAsync()
         {
             try
@@ -108,6 +115,12 @@ namespace AlbionDataAvalonia.Locations
             catch (Exception e)
             {
                 Log.Error(e, "Failed to initialize localization service.");
+            }
+            finally
+            {
+                // Let late (or early) subscribers refresh: a ViewModel constructed before
+                // initialization finished may have cached an empty market list.
+                LocationsReady?.Invoke();
             }
         }
 
