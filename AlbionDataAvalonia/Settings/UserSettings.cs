@@ -393,7 +393,10 @@ public class UserSettings : INotifyPropertyChanged
         }
     }
 
-    private int flipBuyMarketLocationId = 3003;
+    // AFM flipper: BUY cheap at the Caerleon Market (3005) sellers, SELL dear to the
+    // Black Market (3003) requests. This matches the data captured passively when the
+    // player browses Caerleon sellers for offers and Black Market for requests.
+    private int flipBuyMarketLocationId = 3005;
     public int FlipBuyMarketLocationId
     {
         get => flipBuyMarketLocationId;
@@ -408,7 +411,7 @@ public class UserSettings : INotifyPropertyChanged
         }
     }
 
-    private int flipSellMarketLocationId = 3005;
+    private int flipSellMarketLocationId = 3003;
     public int FlipSellMarketLocationId
     {
         get => flipSellMarketLocationId;

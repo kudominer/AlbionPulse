@@ -71,11 +71,16 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
 
 ### Tab "Quét chợ" (Flip Maker — bảng chợ Cross-Market)
 - **Mục đích:** Liệt kê cơ hội arbitrage **mua rẻ ở 1 chợ → bán đắt ở 1 chợ khác** (giống
-  `albionfreemarket.com/flipper`). Mặc định: mua tại **Black Market** (3003), bán tại **Caerleon Market** (3005).
-- **Chiều tính đúng (đã sửa):**
+  `albionfreemarket.com/flipper`). Mặc định: mua tại **Caerleon Market** (3005), bán tại **Black Market** (3003)
+  — đúng chiều dữ liệu bắt thụ động khi user lướt chợ TP (offers) rồi sang Black Market (requests).
+- **Chiều tính đúng:**
   - Ở chợ **MUA**: lấy lệnh **bán (offer) giá thấp nhất** — đây là giá thực tế bạn phải trả để mua.
   - Ở chợ **BÁN**: lấy lệnh **mua (request) giá cao nhất** — đây là giá thực tế bạn nhận khi bán.
   - `NetProfit = (Sell − Buy) − Sell × 6.5%` (phí bán); `ROI = NetProfit / Buy × 100%`; chỉ giữ `NetProfit > 0`.
+- **Location của order:** gói tin chợ **không gửi `LocationId`**; handler gán **theo vị trí nhân vật lúc lướt**
+  (`playerState.Location.Id`) → orders quét ở Caerleon mang location 3005, quét ở Black Market mang 3003.
+- **Cache:** `TradeService` lưu order keyed theo `Id`, cap **20000**, evict **FIFO thật** (queue thứ tự chèn)
+  — đủ giữ cả offers + requests của một phiên lướt 2 chợ, không đá nhau.
 - **Dữ liệu:** chỉ đọc từ `TradeService.GetMarketOrdersSnapshot()` (cache chợ capture thụ động) —
   hoàn toàn cục bộ, **không gọi mạng, không upload** (Compliance).
 

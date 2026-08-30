@@ -22,10 +22,16 @@ public class TradeService
     private List<Trade> Trades { get; set; } = new();
 
     // Market order cache keyed by MarketOrder.Id. Uses a ConcurrentDictionary so lookups
-    // and snapshots are fast and duplicates are naturally avoided. Cap raised from 500 to ~5000
-    // to support cross-market arbitrage scanning on the flip data layer.
-    private const int MarketOrdersCacheCapacity = 5000;
+    // and snapshots are fast and duplicates are naturally avoided. Cap raised to ~20000 so a
+    // browsing session covering BOTH the Caerleon Market offers AND the Black Market requests
+    // stays in cache at once — a smaller FIFO (5000) evicted one side, leaving the other side
+    // alone and making the cross-market scanner look empty even though data was captured.
+    private const int MarketOrdersCacheCapacity = 20000;
     private readonly ConcurrentDictionary<ulong, MarketOrder> marketOrdersCache = new ConcurrentDictionary<ulong, MarketOrder>();
+    // True FIFO insertion order for stable eviction. ConcurrentDictionary.Keys order is
+    // unspecified, so evicting Keys.FirstOrDefault() was effectively random and could drop a
+    // freshly-captured order right after it was added.
+    private readonly Queue<ulong> orderInsertionOrder = new Queue<ulong>();
     private Trade? unconfirmedTrade = null;
 
     public Action<Trade>? OnTradeAdded;
@@ -366,20 +372,32 @@ public class TradeService
                 continue;
             }
 
-            marketOrdersCache.AddOrUpdate(
-                order.Id,
-                order,
-                (key, existing) => order);
+            if (marketOrdersCache.TryAdd(order.Id, order))
+            {
+                orderInsertionOrder.Enqueue(order.Id);
+            }
+            else
+            {
+                // Update in place (price/amount can change), keep original insertion position.
+                marketOrdersCache[order.Id] = order;
+            }
 
-            // Enforce capacity: evict entries when we exceed the cap.
+            // Enforce capacity: evict the oldest-inserted entries (true FIFO).
             while (marketOrdersCache.Count > MarketOrdersCacheCapacity)
             {
-                var toEvict = marketOrdersCache.Keys.FirstOrDefault();
-                if (toEvict == 0)
+                while (orderInsertionOrder.Count > 0)
+                {
+                    var oldest = orderInsertionOrder.Dequeue();
+                    if (marketOrdersCache.TryRemove(oldest, out _))
+                    {
+                        break;
+                    }
+                }
+                // If the insertion queue ran dry but we're still over cap, bail out to avoid an infinite loop.
+                if (orderInsertionOrder.Count == 0)
                 {
                     break;
                 }
-                marketOrdersCache.TryRemove(toEvict, out _);
             }
         }
 

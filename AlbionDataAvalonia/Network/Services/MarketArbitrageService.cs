@@ -38,11 +38,12 @@ public class MarketArbitrageService
 
     /// <summary>
     /// Computes arbitrage opportunities between a Buy market and a Sell market.
-    /// Defaults: Buy at the Black Market (3003), Sell at the Caerleon Market (3005).
+    /// Defaults (AFM flipper): Buy at the Caerleon Market (3005) — cheapest offers,
+    /// Sell to the Black Market (3003) — highest requests.
     /// </summary>
-    /// <param name="buyMarketLocationId">Market location id where we buy (cheapest sell order).</param>
-    /// <param name="sellMarketLocationId">Market location id where we sell (highest buy order).</param>
-    public IReadOnlyList<ArbitrageOpportunity> Compute(int buyMarketLocationId = 3003, int sellMarketLocationId = 3005)
+    /// <param name="buyMarketLocationId">Market location id where we buy (cheapest sell/offer order).</param>
+    /// <param name="sellMarketLocationId">Market location id where we sell (highest buy/request order).</param>
+    public IReadOnlyList<ArbitrageOpportunity> Compute(int buyMarketLocationId = 3005, int sellMarketLocationId = 3003)
     {
         var snapshot = _tradeService.GetMarketOrdersSnapshot();
         if (snapshot.Count == 0)

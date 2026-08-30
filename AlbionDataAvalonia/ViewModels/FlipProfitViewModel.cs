@@ -143,8 +143,8 @@ public partial class FlipProfitViewModel : ViewModelBase
         BuyLocationOptions = new ObservableCollection<string>(buyNames);
         SellLocationOptions = new ObservableCollection<string>(sellNames);
 
-        SelectedBuyLocation = ResolveFriendlyName(buyNames, _settingsManager.UserSettings.FlipBuyMarketLocationId, 3003) ?? buyNames.FirstOrDefault() ?? string.Empty;
-        SelectedSellLocation = ResolveFriendlyName(sellNames, _settingsManager.UserSettings.FlipSellMarketLocationId, 3005) ?? sellNames.FirstOrDefault() ?? string.Empty;
+        SelectedBuyLocation = ResolveFriendlyName(buyNames, _settingsManager.UserSettings.FlipBuyMarketLocationId, 3005) ?? buyNames.FirstOrDefault() ?? string.Empty;
+        SelectedSellLocation = ResolveFriendlyName(sellNames, _settingsManager.UserSettings.FlipSellMarketLocationId, 3003) ?? sellNames.FirstOrDefault() ?? string.Empty;
     }
 
     private void OnMarketOrdersChanged()
