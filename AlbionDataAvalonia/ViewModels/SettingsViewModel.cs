@@ -206,9 +206,6 @@ public partial class SettingsViewModel : ViewModelBase
         PendingCombatEncounterRetentionLimit = UserSettings.CombatEncounterRetentionLimit;
         UserSettings.PropertyChanged += OnUserSettingsPropertyChanged;
 
-        UpdatePowSolveStatistics();
-        lastPowSolveStatsRefresh = DateTimeOffset.UtcNow;
-        _playerState.OnPlayerStateChanged += (_, _) => MaybeUpdatePowSolveStatistics();
 
         UpdateCombatStatistics();
         lastCombatStatsRefresh = DateTimeOffset.UtcNow;
