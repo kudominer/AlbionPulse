@@ -58,6 +58,7 @@
 | **30/08/2026 17:30** | Vòng 2 (Compliance): Tắt hoàn toàn Upload | ✅ Hoàn thành | `9c7b2c4` (Agy) + `9478615` (Omp), merge `067a864`: Build 0 Error, app KHÔNG còn gửi dữ liệu lên |
 | **30/08/2026 18:00** | Fix "Fail all" giá Market trên Dashboard | ✅ Hoàn thành | `4febf33`: Đếm số item có giá từ cache game (bỏ phụ thuộc upload/login), build 0 Error |
 | **30/08/2026 19:00** | Flip Maker — Bảng Chợ Cross-Market (tab mới "Quét chợ") | ✅ Hoàn thành | `62689d5` (merge): `598fee2` (Agy-data) + `a98dad5` (Omp-UI), build 0 Error |
+| **30/08/2026 19:30** | Thêm `CLAUDE.md` mào đầu tự động giữ ngữ cảnh phiên | ✅ Hoàn thành | `3fbc0b1`: tự đọc `docs/timeline.md` + `docs/compliance.md` mỗi phiên, ghi quy trình Leader+Agy/Omp & lệnh build, push origin |
 
 ---
 
@@ -154,7 +155,9 @@ AlbionDataAvalonia/
   11. ✅ **Fix "Fail all" giá Market trên Dashboard:** Nguyên nhân — con số "số item đã lấy được giá" (`PrivateUploadedItemEstimatedMarketValuesCount`) trước đây tăng **chỉ khi upload EMV thành công**; sau khi tắt upload thành no-op (trả `Failed`), handler đếm thoát sớm nên con số kẹt ở `0` → biểu hiện "fail all". Đã chuyển sang **đếm trực tiếp từ cache `ItemEstimatedMarketValueService`** (dữ liệu game vẫn về độc lập với login/upload). Không phụ thuộc đăng nhập, không cần bật lại upload — giữ 100% tuân thủ. Commit `4febf33`, build 0 Error.
 - **Đã hoàn thành Tính năng mới (sau Vòng 2):**
   12. ✅ **Flip Maker — Bảng Chợ Cross-Market (tab "Quét chợ"):** Thêm **tab thứ 3** cạnh Closed/Open Flips hiện có. Quét các **Buy Order** (`AuctionType.request`) và **Sell Order** (`AuctionType.offer`) bắt thụ động từ game để tìm cơ hội arbitrage giữa 2 chợ — mua giá rẻ tại 1 market (mặc định **Black Market** id 3003), bán giá cao tại 1 market khác (mặc định **Caerleon Market** id 3005). Có chọn Buy/Sell location (từ `AlbionLocations.GetMarketLocations()`), sort theo **Lợi nhuận tuyệt đối** hoặc **ROI %**, tự cập nhật khi dữ liệu market mới về + nút 🔄 Refresh. Thuế/phí áp `6.5%` trên giá bán. **Chỉ đọc dữ liệu capture thụ động — không gọi mạng, không bật lại upload** (tuân thủ tuyệt đối). Files: `TradeService` (cache 5000 + event + snapshot), `MarketArbitrageService` (mới), `ArbitrageOpportunity` (mới), `FlipProfitViewModel`, `FlipProfitView.axaml`, `UserSettings`. Merge `62689d5`, build 0 Error.
-- **Trạng thái build:** Solution build **0 Error** (master sau merge). Chưa test runtime chạy app đầy đủ sau Vòng 2 (đề nghị mở app thử: UI không còn mục Uploads; không còn gửi dữ liệu lên).
+- **Đã thêm Cơ chế giữ ngữ cảnh cho phiên sau (sau Vòng 2):**
+  13. ✅ **`CLAUDE.md` mào đầu tự động:** Claude Code **tự động đọc** file ở gốc repo mỗi phiên mới → trỏ thẳng vào `docs/timeline.md` + `docs/compliance.md`, ghi rõ lệnh build (đường dẫn dotnet + xử lý file-lock), quy trình **Leader + Agy/Omp** (dùng sub-agent qua Agent tool, Leader tự fix nhỏ, Leader viết timeline), cam kết compliance (upload luôn tắt, không gọi mạng), trạng thái hiện tại & backlog. **Kết quả:** mở phiên mới là tự nắm bối cảnh, không cần nhắc tay. Commit `3fbc0b1`, push origin.
+- **Trạng thái build:** Solution build **0 Error** (master sau merge). Đã push lên GitHub (`origin/master` = `3fbc0b1`). Chưa test runtime chạy app đầy đủ sau Vòng 2 (đề nghị mở app thử: UI không còn mục Uploads; không còn gửi dữ liệu lên; thử tab "Quét chợ" khi mở game lướt Market + Black Market).
 
 ### B. Bối cảnh & Dự định Tiếp theo của User (Immediate User Intent & Next Actions)
 1. **User đang kiểm thử thực tế:**
