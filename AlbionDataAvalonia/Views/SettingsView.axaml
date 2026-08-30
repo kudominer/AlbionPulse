@@ -12,6 +12,27 @@
         <TabItem Header="General">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="16" Margin="0,14,0,0">
+                    <!-- Language Settings -->
+                    <Border Background="{DynamicResource AFMCardBackground}" BorderBrush="{DynamicResource AFMCardBorder}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{DynamicResource Settings_Language}" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource AFMAccentGold}" />
+                            <TextBlock Text="{DynamicResource Settings_LanguageDesc}" FontSize="12" Foreground="{DynamicResource AFMTextSecondary}" />
+                            <StackPanel Orientation="Horizontal" Spacing="24" Margin="0,8,0,0">
+                                <RadioButton Content="{DynamicResource Settings_Vietnamese}" IsChecked="{Binding IsVietnamese}" />
+                                <RadioButton Content="{DynamicResource Settings_English}" IsChecked="{Binding IsEnglish}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Flip Market Settings -->
+                    <Border Background="{DynamicResource AFMCardBackground}" BorderBrush="{DynamicResource AFMCardBorder}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Flip Market" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource AFMAccentGold}" />
+                            <CheckBox Content="{DynamicResource Settings_CrossCityDefault}" IsChecked="{Binding UserSettings.FlipCrossCity}" />
+                            <TextBlock Text="{DynamicResource Settings_CrossCityDefaultDesc}" FontSize="11" Foreground="{DynamicResource AFMTextSecondary}" Margin="28,-4,0,0" />
+                        </StackPanel>
+                    </Border>
+
                     <WrapPanel Orientation="Horizontal">
                         <CheckBox Content="Start with Windows"
                                   IsChecked="{Binding UserSettings.StartWithWindows}"

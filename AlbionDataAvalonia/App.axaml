@@ -6,19 +6,32 @@
 	<!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
 	<Application.Resources>
-		<SolidColorBrush Color="#5D4037" x:Key="AFMBrown" />
-		<SolidColorBrush Color="#EFEBE9" x:Key="AFMLightBrown" />
-		<SolidColorBrush Color="#FFA726" x:Key="AFMOrange" />
-		<SolidColorBrush Color="#FF7043" x:Key="AFMRed" />
-		<SolidColorBrush Color="rgb(48,48,48)" x:Key="AFMDarkBackground" />
+		<ResourceDictionary>
+			<ResourceDictionary.MergedDictionaries>
+				<ResourceInclude Source="avares://AlbionDataAvalonia/Localization/Strings.vi-VN.axaml" />
+			</ResourceDictionary.MergedDictionaries>
+
+			<!-- Modern Dark Slate/Zinc Theme Palette -->
+			<SolidColorBrush Color="#18181B" x:Key="AFMDarkBackground" />
+			<SolidColorBrush Color="#202024" x:Key="AFMCardBackground" />
+			<SolidColorBrush Color="#2E2E38" x:Key="AFMCardBorder" />
+			<SolidColorBrush Color="#F59E0B" x:Key="AFMOrange" />
+			<SolidColorBrush Color="#F59E0B" x:Key="AFMAccentGold" />
+			<SolidColorBrush Color="#10B981" x:Key="AFMProfitGreen" />
+			<SolidColorBrush Color="#EF4444" x:Key="AFMRed" />
+			<SolidColorBrush Color="#EF4444" x:Key="AFMLossRed" />
+			<SolidColorBrush Color="#27272A" x:Key="AFMBrown" />
+			<SolidColorBrush Color="#F4F4F5" x:Key="AFMLightBrown" />
+			<SolidColorBrush Color="#A1A1AA" x:Key="AFMTextSecondary" />
+		</ResourceDictionary>
 	</Application.Resources>
 	
 	<Application.Styles>
 		<StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
 		<FluentTheme>
 			<FluentTheme.Palettes>
-				<ColorPaletteResources x:Key="Light" Accent="#ffff5722" AltHigh="White" AltLow="White" AltMedium="White" AltMediumHigh="White" AltMediumLow="White" BaseHigh="Black" BaseLow="#ffd7ccc8" BaseMedium="#ffa1847c" BaseMediumHigh="#ff7d5449" BaseMediumLow="#ff8f6c62" ChromeAltLow="#ff7d5449" ChromeBlackHigh="Black" ChromeBlackLow="#ffd7ccc8" ChromeBlackMedium="#ff7d5449" ChromeBlackMediumLow="#ffa1847c" ChromeDisabledHigh="#ffd7ccc8" ChromeDisabledLow="#ffa1847c" ChromeGray="#ff8f6c62" ChromeHigh="#ffd7ccc8" ChromeLow="#fffde9e4" ChromeMedium="#fff5e3de" ChromeMediumLow="#fffde9e4" ChromeWhite="White" ListLow="#fff5e3de" ListMedium="#ffd7ccc8" RegionColor="#ffefebe9" />
-				<ColorPaletteResources x:Key="Dark" Accent="#fff57c00" AltHigh="Black" AltLow="Black" AltMedium="Black" AltMediumHigh="Black" AltMediumLow="Black" BaseHigh="White" BaseLow="#ff5d4037" BaseMedium="#ffb89e96" BaseMediumHigh="#ffcfb5ae" BaseMediumLow="#ff8b6f67" ChromeAltLow="#ffcfb5ae" ChromeBlackHigh="Black" ChromeBlackLow="#ffcfb5ae" ChromeBlackMedium="Black" ChromeBlackMediumLow="Black" ChromeDisabledHigh="#ff5d4037" ChromeDisabledLow="#ffb89e96" ChromeGray="#ffa1867e" ChromeHigh="#ffa1867e" ChromeLow="#ff3b0f0b" ChromeMedium="#ff431b16" ChromeMediumLow="#ff54342c" ChromeWhite="White" ListLow="#ff431b16" ListMedium="#ff5d4037" RegionColor="#ff303030" />
+				<ColorPaletteResources x:Key="Light" Accent="#F59E0B" AltHigh="White" AltLow="White" AltMedium="White" AltMediumHigh="White" AltMediumLow="White" BaseHigh="Black" BaseLow="#E4E4E7" BaseMedium="#71717A" BaseMediumHigh="#3F3F46" BaseMediumLow="#52525B" ChromeAltLow="#3F3F46" ChromeBlackHigh="Black" ChromeBlackLow="#E4E4E7" ChromeBlackMedium="#3F3F46" ChromeBlackMediumLow="#71717A" ChromeDisabledHigh="#E4E4E7" ChromeDisabledLow="#71717A" ChromeGray="#52525B" ChromeHigh="#E4E4E7" ChromeLow="#F4F4F5" ChromeMedium="#E4E4E7" ChromeMediumLow="#F4F4F5" ChromeWhite="White" ListLow="#F4F4F5" ListMedium="#E4E4E7" RegionColor="#FFFFFF" />
+				<ColorPaletteResources x:Key="Dark" Accent="#F59E0B" AltHigh="Black" AltLow="Black" AltMedium="Black" AltMediumHigh="Black" AltMediumLow="Black" BaseHigh="#F4F4F5" BaseLow="#27272A" BaseMedium="#A1A1AA" BaseMediumHigh="#E4E4E7" BaseMediumLow="#71717A" ChromeAltLow="#E4E4E7" ChromeBlackHigh="Black" ChromeBlackLow="#E4E4E7" ChromeBlackMedium="Black" ChromeBlackMediumLow="Black" ChromeDisabledHigh="#27272A" ChromeDisabledLow="#A1A1AA" ChromeGray="#71717A" ChromeHigh="#3F3F46" ChromeLow="#18181B" ChromeMedium="#202024" ChromeMediumLow="#27272A" ChromeWhite="White" ListLow="#202024" ListMedium="#27272A" RegionColor="#121214" />
 			</FluentTheme.Palettes>
 		</FluentTheme>
 	</Application.Styles>	
@@ -26,7 +39,7 @@
 	<TrayIcon.Icons>
 		<TrayIcons>
 			<TrayIcon Icon="/Assets/logo.ico"
-                      ToolTipText="Albion Data Client"
+                      ToolTipText="AlbionPulse"
 					  Clicked="OnTrayClicked">
 				<TrayIcon.Menu>
 					<NativeMenu x:DataType="vm:MainViewModel">

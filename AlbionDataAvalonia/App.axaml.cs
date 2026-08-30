@@ -136,6 +136,7 @@ public partial class App : Application
         //INITIALIZE SETTINGS
         var settings = services.GetRequiredService<SettingsManager>();
         await settings.InitializeSettings();
+        AlbionDataAvalonia.Localization.LocalizationService.Initialize(settings.UserSettings.Language);
 
         //GETTING SERVICES
         var listener = services.GetRequiredService<NetworkListenerService>();
@@ -466,6 +467,7 @@ public static class ServiceCollectionExtensions
         collection.AddSingleton<AFMUploader>();
         collection.AddSingleton<MailService>();
         collection.AddSingleton<TradeService>();
+        collection.AddSingleton<FlipAnalyzerService>();
         collection.AddSingleton<PortfolioUploadService>();
         collection.AddSingleton<MobsService>();
         collection.AddSingleton<ItemsIdsService>();
@@ -492,6 +494,7 @@ public static class ServiceCollectionExtensions
         collection.AddSingleton<LogsViewModel>();
         collection.AddSingleton<MailsViewModel>();
         collection.AddSingleton<TradesViewModel>();
+        collection.AddSingleton<FlipProfitViewModel>();
         collection.AddSingleton<CombatViewModel>();
         collection.AddSingleton<GatheringViewModel>();
         collection.AddSingleton<LootViewModel>();

@@ -1,0 +1,102 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Menu & Navigation -->
+    <x:String x:Key="Nav_Dashboard">Dashboard</x:String>
+    <x:String x:Key="Nav_Combat">Combat</x:String>
+    <x:String x:Key="Nav_Gathering">Gathering</x:String>
+    <x:String x:Key="Nav_Loot">Loot</x:String>
+    <x:String x:Key="Nav_Trades">Trades</x:String>
+    <x:String x:Key="Nav_FlipProfit">Flip Market</x:String>
+    <x:String x:Key="Nav_Mails">Mails</x:String>
+    <x:String x:Key="Nav_Legendary">Legendary</x:String>
+    <x:String x:Key="Nav_Logs">Logs</x:String>
+    <x:String x:Key="Nav_Settings">Settings</x:String>
+    <x:String x:Key="Nav_Exit">Exit</x:String>
+    <x:String x:Key="Nav_ShowWindow">Show Window</x:String>
+
+    <!-- Trạng thái Sidebar -->
+    <x:String x:Key="Sidebar_ServiceStatus">Service Status</x:String>
+    <x:String x:Key="Sidebar_SniffingStatus">Sniffer</x:String>
+    <x:String x:Key="Sidebar_Running">Running</x:String>
+    <x:String x:Key="Sidebar_Stopped">Stopped</x:String>
+    <x:String x:Key="Sidebar_Restart">Restart</x:String>
+    <x:String x:Key="Sidebar_Pause">Pause</x:String>
+    <x:String x:Key="Sidebar_UploadStatus">Upload Status</x:String>
+    <x:String x:Key="Sidebar_MarketUpload">Market Upload</x:String>
+    <x:String x:Key="Sidebar_Ready">Ready</x:String>
+    <x:String x:Key="Sidebar_Offline">Offline</x:String>
+
+    <!-- Common UI Controls -->
+    <x:String x:Key="Common_Search">Search</x:String>
+    <x:String x:Key="Common_Filter">Filter</x:String>
+    <x:String x:Key="Common_Clear">Clear</x:String>
+    <x:String x:Key="Common_Delete">Delete</x:String>
+    <x:String x:Key="Common_Cancel">Cancel</x:String>
+    <x:String x:Key="Common_Confirm">Confirm</x:String>
+    <x:String x:Key="Common_Save">Save</x:String>
+    <x:String x:Key="Common_All">All</x:String>
+    <x:String x:Key="Common_Today">Today</x:String>
+    <x:String x:Key="Common_7Days">Last 7 Days</x:String>
+    <x:String x:Key="Common_30Days">Last 30 Days</x:String>
+    <x:String x:Key="Common_Server">Server</x:String>
+    <x:String x:Key="Common_Location">Location</x:String>
+    <x:String x:Key="Common_Quality">Quality</x:String>
+    <x:String x:Key="Common_Amount">Amount</x:String>
+    <x:String x:Key="Common_Time">Time</x:String>
+    <x:String x:Key="Common_Status">Status</x:String>
+    <x:String x:Key="Common_Item">Item</x:String>
+    <x:String x:Key="Common_UnitSilver">Unit Silver</x:String>
+    <x:String x:Key="Common_TotalSilver">Total Silver</x:String>
+    <x:String x:Key="Common_AvgSilver">Avg Silver</x:String>
+    <x:String x:Key="Common_Player">Player</x:String>
+    <x:String x:Key="Common_Premium">Premium</x:String>
+    <x:String x:Key="Common_Received">Received</x:String>
+    <x:String x:Key="Common_Type">Type</x:String>
+    <x:String x:Key="Common_Operation">Operation</x:String>
+    <x:String x:Key="Common_Cleanup">Cleanup</x:String>
+    <x:String x:Key="Common_Portfolio">Portfolio</x:String>
+    <x:String x:Key="Common_SetQuality">Set Quality</x:String>
+
+    <!-- Dashboard -->
+    <x:String x:Key="Dashboard_Title">AlbionPulse Dashboard</x:String>
+    <x:String x:Key="Dashboard_WaitingGame">Waiting for game... Launch Albion Online</x:String>
+    <x:String x:Key="Dashboard_GameConnected">Connected to Albion Online</x:String>
+    <x:String x:Key="Dashboard_PacketsReceived">Packets Received</x:String>
+    <x:String x:Key="Dashboard_MarketOrders">Captured Market Orders</x:String>
+    <x:String x:Key="Dashboard_ActiveCharacter">Active Character</x:String>
+    <x:String x:Key="Dashboard_CurrentZone">Current Zone</x:String>
+    <x:String x:Key="Dashboard_MarketStats">Market Statistics</x:String>
+
+    <!-- Flip Profit Analyzer -->
+    <x:String x:Key="Flip_Title">Local Flip Profit Analyzer</x:String>
+    <x:String x:Key="Flip_CrossCityToggle">Allow Cross-City Matching</x:String>
+    <x:String x:Key="Flip_TotalProfit">Total Net Profit</x:String>
+    <x:String x:Key="Flip_AvgROI">Average ROI</x:String>
+    <x:String x:Key="Flip_WinRate">Win Rate</x:String>
+    <x:String x:Key="Flip_InventoryValue">Open Inventory Value</x:String>
+    <x:String x:Key="Flip_ClosedFlipsTab">Closed Flips</x:String>
+    <x:String x:Key="Flip_OpenFlipsTab">Open Inventory</x:String>
+    <x:String x:Key="Flip_BuyDate">Buy Time</x:String>
+    <x:String x:Key="Flip_SellDate">Sell Time</x:String>
+    <x:String x:Key="Flip_BuyLocation">Buy Location</x:String>
+    <x:String x:Key="Flip_SellLocation">Sell Location</x:String>
+    <x:String x:Key="Flip_BuyUnit">Buy Unit Silver</x:String>
+    <x:String x:Key="Flip_SellUnit">Sell Unit Silver</x:String>
+    <x:String x:Key="Flip_NetProfitColumn">Net Profit Silver</x:String>
+    <x:String x:Key="Flip_ROIColumn">ROI (%)</x:String>
+    <x:String x:Key="Flip_EstTax">Est. Tax</x:String>
+    <x:String x:Key="Flip_HoldTime">Hold Duration</x:String>
+    <x:String x:Key="Flip_NoData">No flip transactions recorded yet. Trade on the market to capture data!</x:String>
+    <x:String x:Key="Flip_InventoryEmpty">No open inventory from prior buy orders.</x:String>
+
+    <!-- Settings -->
+    <x:String x:Key="Settings_Title">Application Settings</x:String>
+    <x:String x:Key="Settings_Language">Interface Language</x:String>
+    <x:String x:Key="Settings_LanguageDesc">Choose the application display language</x:String>
+    <x:String x:Key="Settings_Vietnamese">Tiếng Việt (Default)</x:String>
+    <x:String x:Key="Settings_English">English</x:String>
+    <x:String x:Key="Settings_TradesToShow">Trades To Show</x:String>
+    <x:String x:Key="Settings_TradesToShowDesc">Limit number of rows rendered in UI for optimal performance</x:String>
+    <x:String x:Key="Settings_CrossCityDefault">Default Cross-City Flips</x:String>
+    <x:String x:Key="Settings_CrossCityDefaultDesc">Automatically match buy and sell transactions across different cities</x:String>
+</ResourceDictionary>

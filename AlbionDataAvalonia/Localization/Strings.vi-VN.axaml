@@ -1,0 +1,102 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Menu & Navigation -->
+    <x:String x:Key="Nav_Dashboard">Tổng quan</x:String>
+    <x:String x:Key="Nav_Combat">Combat</x:String>
+    <x:String x:Key="Nav_Gathering">Hái lượm</x:String>
+    <x:String x:Key="Nav_Loot">Loot</x:String>
+    <x:String x:Key="Nav_Trades">Lịch sử Trade</x:String>
+    <x:String x:Key="Nav_FlipProfit">Flip Market</x:String>
+    <x:String x:Key="Nav_Mails">Thư Market</x:String>
+    <x:String x:Key="Nav_Legendary">Legendary</x:String>
+    <x:String x:Key="Nav_Logs">Nhật ký (Logs)</x:String>
+    <x:String x:Key="Nav_Settings">Cài đặt</x:String>
+    <x:String x:Key="Nav_Exit">Thoát</x:String>
+    <x:String x:Key="Nav_ShowWindow">Hiện cửa sổ</x:String>
+
+    <!-- Trạng thái Sidebar -->
+    <x:String x:Key="Sidebar_ServiceStatus">Trạng thái Service</x:String>
+    <x:String x:Key="Sidebar_SniffingStatus">Sniffer</x:String>
+    <x:String x:Key="Sidebar_Running">Đang chạy</x:String>
+    <x:String x:Key="Sidebar_Stopped">Đã dừng</x:String>
+    <x:String x:Key="Sidebar_Restart">Khởi động lại</x:String>
+    <x:String x:Key="Sidebar_Pause">Tạm dừng</x:String>
+    <x:String x:Key="Sidebar_UploadStatus">Trạng thái Upload</x:String>
+    <x:String x:Key="Sidebar_MarketUpload">Market Upload</x:String>
+    <x:String x:Key="Sidebar_Ready">Sẵn sàng</x:String>
+    <x:String x:Key="Sidebar_Offline">Ngoại tuyến</x:String>
+
+    <!-- Common UI Controls -->
+    <x:String x:Key="Common_Search">Tìm kiếm</x:String>
+    <x:String x:Key="Common_Filter">Bộ lọc</x:String>
+    <x:String x:Key="Common_Clear">Xóa lọc</x:String>
+    <x:String x:Key="Common_Delete">Xóa</x:String>
+    <x:String x:Key="Common_Cancel">Hủy</x:String>
+    <x:String x:Key="Common_Confirm">Xác nhận</x:String>
+    <x:String x:Key="Common_Save">Lưu</x:String>
+    <x:String x:Key="Common_All">Tất cả</x:String>
+    <x:String x:Key="Common_Today">Hôm nay</x:String>
+    <x:String x:Key="Common_7Days">7 ngày qua</x:String>
+    <x:String x:Key="Common_30Days">30 ngày qua</x:String>
+    <x:String x:Key="Common_Server">Server</x:String>
+    <x:String x:Key="Common_Location">Thành phố</x:String>
+    <x:String x:Key="Common_Quality">Chất lượng</x:String>
+    <x:String x:Key="Common_Amount">Số lượng</x:String>
+    <x:String x:Key="Common_Time">Thời gian</x:String>
+    <x:String x:Key="Common_Status">Trạng thái</x:String>
+    <x:String x:Key="Common_Item">Vật phẩm</x:String>
+    <x:String x:Key="Common_UnitSilver">Đơn giá Silver</x:String>
+    <x:String x:Key="Common_TotalSilver">Tổng Silver</x:String>
+    <x:String x:Key="Common_AvgSilver">Giá TB</x:String>
+    <x:String x:Key="Common_Player">Nhân vật</x:String>
+    <x:String x:Key="Common_Premium">Premium</x:String>
+    <x:String x:Key="Common_Received">Thời điểm</x:String>
+    <x:String x:Key="Common_Type">Loại</x:String>
+    <x:String x:Key="Common_Operation">Thao tác</x:String>
+    <x:String x:Key="Common_Cleanup">Dọn dẹp</x:String>
+    <x:String x:Key="Common_Portfolio">Portfolio</x:String>
+    <x:String x:Key="Common_SetQuality">Chỉnh Quality</x:String>
+
+    <!-- Dashboard -->
+    <x:String x:Key="Dashboard_Title">Bảng điều khiển AlbionPulse</x:String>
+    <x:String x:Key="Dashboard_WaitingGame">Đang đợi game... Hãy đăng nhập vào Albion Online</x:String>
+    <x:String x:Key="Dashboard_GameConnected">Đã kết nối với Albion Online</x:String>
+    <x:String x:Key="Dashboard_PacketsReceived">Gói tin nhận</x:String>
+    <x:String x:Key="Dashboard_MarketOrders">Đơn Market bắt được</x:String>
+    <x:String x:Key="Dashboard_ActiveCharacter">Nhân vật đang chơi</x:String>
+    <x:String x:Key="Dashboard_CurrentZone">Khu vực (Zone)</x:String>
+    <x:String x:Key="Dashboard_MarketStats">Thống kê Market</x:String>
+
+    <!-- Flip Profit Analyzer -->
+    <x:String x:Key="Flip_Title">Phân tích Lợi nhuận Flip (Local Flip Analyzer)</x:String>
+    <x:String x:Key="Flip_CrossCityToggle">Cho phép ghép khác thành phố (Cross-City)</x:String>
+    <x:String x:Key="Flip_TotalProfit">Tổng lợi nhuận ròng</x:String>
+    <x:String x:Key="Flip_AvgROI">ROI trung bình</x:String>
+    <x:String x:Key="Flip_WinRate">Tỷ lệ thắng</x:String>
+    <x:String x:Key="Flip_InventoryValue">Vốn tồn kho (Open)</x:String>
+    <x:String x:Key="Flip_ClosedFlipsTab">Đã chốt lời/lỗ (Closed)</x:String>
+    <x:String x:Key="Flip_OpenFlipsTab">Hàng đang tồn kho (Open)</x:String>
+    <x:String x:Key="Flip_BuyDate">Thời gian Mua</x:String>
+    <x:String x:Key="Flip_SellDate">Thời gian Bán</x:String>
+    <x:String x:Key="Flip_BuyLocation">Mua tại</x:String>
+    <x:String x:Key="Flip_SellLocation">Bán tại</x:String>
+    <x:String x:Key="Flip_BuyUnit">Đơn giá Mua</x:String>
+    <x:String x:Key="Flip_SellUnit">Đơn giá Bán</x:String>
+    <x:String x:Key="Flip_NetProfitColumn">Lợi nhuận Silver</x:String>
+    <x:String x:Key="Flip_ROIColumn">ROI (%)</x:String>
+    <x:String x:Key="Flip_EstTax">Thuế ước tính</x:String>
+    <x:String x:Key="Flip_HoldTime">Thời gian giữ hàng</x:String>
+    <x:String x:Key="Flip_NoData">Chưa có dữ liệu giao dịch flip. Hãy thực hiện giao dịch trên chợ game để ghi nhận!</x:String>
+    <x:String x:Key="Flip_InventoryEmpty">Hiện không có hàng tồn kho từ các đơn mua trước.</x:String>
+
+    <!-- Settings -->
+    <x:String x:Key="Settings_Title">Cài đặt ứng dụng</x:String>
+    <x:String x:Key="Settings_Language">Ngôn ngữ giao diện</x:String>
+    <x:String x:Key="Settings_LanguageDesc">Chọn ngôn ngữ hiển thị của ứng dụng</x:String>
+    <x:String x:Key="Settings_Vietnamese">Tiếng Việt (Mặc định)</x:String>
+    <x:String x:Key="Settings_English">English</x:String>
+    <x:String x:Key="Settings_TradesToShow">Số lượng Trade hiển thị</x:String>
+    <x:String x:Key="Settings_TradesToShowDesc">Giới hạn số dòng tải lên giao diện để tối ưu độ mượt</x:String>
+    <x:String x:Key="Settings_CrossCityDefault">Mặc định tính Flip Cross-City</x:String>
+    <x:String x:Key="Settings_CrossCityDefaultDesc">Tự động ghép các giao dịch mua bán giữa các thành phố khác nhau</x:String>
+</ResourceDictionary>

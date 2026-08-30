@@ -33,6 +33,37 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private UserSettings userSettings;
 
+    public bool IsVietnamese
+    {
+        get => UserSettings.Language == "vi-VN";
+        set
+        {
+            if (value && UserSettings.Language != "vi-VN")
+            {
+                UserSettings.Language = "vi-VN";
+                AlbionDataAvalonia.Localization.LocalizationService.SetLanguage("vi-VN");
+                OnPropertyChanged(nameof(IsVietnamese));
+                OnPropertyChanged(nameof(IsEnglish));
+            }
+        }
+    }
+
+    public bool IsEnglish
+    {
+        get => UserSettings.Language == "en-US";
+        set
+        {
+            if (value && UserSettings.Language != "en-US")
+            {
+                UserSettings.Language = "en-US";
+                AlbionDataAvalonia.Localization.LocalizationService.SetLanguage("en-US");
+                OnPropertyChanged(nameof(IsVietnamese));
+                OnPropertyChanged(nameof(IsEnglish));
+            }
+        }
+    }
+
+
     [ObservableProperty]
     private double powSolveTimeAverage;
 

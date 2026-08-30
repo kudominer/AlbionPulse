@@ -35,6 +35,7 @@ public partial class MainViewModel : ViewModelBase
         Loot,
         Legendary,
         Trades,
+        FlipProfit,
         Mails,
         Settings,
         Logs
@@ -48,6 +49,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly LogsViewModel _logsViewModel;
     private readonly MailsViewModel _mailsViewModel;
     private readonly TradesViewModel _tradesViewModel;
+    private readonly FlipProfitViewModel _flipProfitViewModel;
     private readonly CombatViewModel _combatViewModel;
     private readonly GatheringViewModel _gatheringViewModel;
     private readonly LootViewModel _lootViewModel;
@@ -260,7 +262,7 @@ public partial class MainViewModel : ViewModelBase
         SidebarStatusItems.Add(SidebarStatusItem.Ok("Ready", "Capture state looks ready."));
     }
 
-    public MainViewModel(NetworkListenerService networkListener, PlayerState playerState, PlayerIdentityService playerIdentityService, SettingsManager settingsManager, SettingsViewModel settingsViewModel, LogsViewModel logsViewModel, MailsViewModel mailsViewModel, TradesViewModel tradesViewModel, CombatViewModel combatViewModel, GatheringViewModel gatheringViewModel, LootViewModel lootViewModel, LegendaryViewModel legendaryViewModel, Uploader uploader, AuthService authService)
+    public MainViewModel(NetworkListenerService networkListener, PlayerState playerState, PlayerIdentityService playerIdentityService, SettingsManager settingsManager, SettingsViewModel settingsViewModel, LogsViewModel logsViewModel, MailsViewModel mailsViewModel, TradesViewModel tradesViewModel, FlipProfitViewModel flipProfitViewModel, CombatViewModel combatViewModel, GatheringViewModel gatheringViewModel, LootViewModel lootViewModel, LegendaryViewModel legendaryViewModel, Uploader uploader, AuthService authService)
     {
         _playerState = playerState;
         _playerIdentityService = playerIdentityService;
@@ -270,6 +272,7 @@ public partial class MainViewModel : ViewModelBase
         _logsViewModel = logsViewModel;
         _mailsViewModel = mailsViewModel;
         _tradesViewModel = tradesViewModel;
+        _flipProfitViewModel = flipProfitViewModel;
         _combatViewModel = combatViewModel;
         _gatheringViewModel = gatheringViewModel;
         _lootViewModel = lootViewModel;
@@ -330,6 +333,7 @@ public partial class MainViewModel : ViewModelBase
     public bool IsLootSelected => _selectedPage == MainPage.Loot;
     public bool IsLegendarySelected => _selectedPage == MainPage.Legendary;
     public bool IsTradesSelected => _selectedPage == MainPage.Trades;
+    public bool IsFlipProfitSelected => _selectedPage == MainPage.FlipProfit;
     public bool IsMailsSelected => _selectedPage == MainPage.Mails;
     public bool IsSettingsSelected => _selectedPage == MainPage.Settings;
     public bool IsLogsSelected => _selectedPage == MainPage.Logs;
@@ -345,6 +349,7 @@ public partial class MainViewModel : ViewModelBase
             OnPropertyChanged(nameof(IsLootSelected));
             OnPropertyChanged(nameof(IsLegendarySelected));
             OnPropertyChanged(nameof(IsTradesSelected));
+            OnPropertyChanged(nameof(IsFlipProfitSelected));
             OnPropertyChanged(nameof(IsMailsSelected));
             OnPropertyChanged(nameof(IsSettingsSelected));
             OnPropertyChanged(nameof(IsLogsSelected));
@@ -358,6 +363,7 @@ public partial class MainViewModel : ViewModelBase
             MainPage.Loot => new LootView(_lootViewModel),
             MainPage.Legendary => new LegendaryView(_legendaryViewModel),
             MainPage.Trades => new TradesView(_tradesViewModel),
+            MainPage.FlipProfit => new FlipProfitView { DataContext = _flipProfitViewModel },
             MainPage.Mails => new MailsView(_mailsViewModel),
             MainPage.Settings => new SettingsView(_settingsViewModel),
             MainPage.Logs => new LogsView(_logsViewModel),
@@ -367,6 +373,10 @@ public partial class MainViewModel : ViewModelBase
         if (page == MainPage.Legendary)
         {
             _legendaryViewModel.EnsureLoaded();
+        }
+        else if (page == MainPage.FlipProfit)
+        {
+            _ = _flipProfitViewModel.InitializeAsync();
         }
         else if (page == MainPage.Trades)
         {
@@ -721,6 +731,12 @@ public partial class MainViewModel : ViewModelBase
     private void ShowMails()
     {
         NavigateTo(MainPage.Mails);
+    }
+
+    [RelayCommand]
+    private void ShowFlipProfit()
+    {
+        NavigateTo(MainPage.FlipProfit);
     }
 
     [RelayCommand]

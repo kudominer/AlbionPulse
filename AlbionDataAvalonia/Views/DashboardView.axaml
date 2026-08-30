@@ -136,7 +136,7 @@
 						HorizontalAlignment="Center"
 						Content="{Binding UploadQueueSize}"
 						FontSize="24" />
-					<Label HorizontalAlignment="Center" Content="Data Upload Queue" />
+					<Label HorizontalAlignment="Center" Content="Hàng đợi dữ liệu" />
 				</StackPanel>
 
 				<StackPanel
@@ -147,7 +147,7 @@
 						HorizontalAlignment="Center"
 						Content="{Binding RunningTasksCount}"
 						FontSize="24" />
-					<Label HorizontalAlignment="Center" Content="Running Upload Task" />
+					<Label HorizontalAlignment="Center" Content="Tác vụ đang chạy" />
 				</StackPanel>
 
 				<Border
@@ -215,7 +215,7 @@
 					Grid.Column="0"
 					HorizontalAlignment="Center"
 					VerticalAlignment="Center"
-					Content="Server"
+					Content="{DynamicResource Common_Server}"
 					FontWeight="Bold" />
 				<Label
 					Grid.Row="1"
@@ -229,7 +229,7 @@
 					Grid.Column="1"
 					HorizontalAlignment="Center"
 					VerticalAlignment="Center"
-					Content="Player Name"
+					Content="{DynamicResource Common_Player}"
 					FontWeight="Bold" />
 				<StackPanel
 					Grid.Row="1"
@@ -281,7 +281,7 @@
 					Grid.Column="2"
 					HorizontalAlignment="Center"
 					VerticalAlignment="Center"
-					Content="Location"
+					Content="{DynamicResource Common_Location}"
 					FontWeight="Bold" />
 				<Label
 					Grid.Row="1"
@@ -315,7 +315,7 @@
 					Grid.Row="0"
 					HorizontalAlignment="Center"
 					VerticalAlignment="Center"
-					Content="You're good to go. Get ingame."
+					Content="{DynamicResource Dashboard_WaitingGame}"
 					FontSize="20"
 					FontWeight="Bold" />
 				<Border

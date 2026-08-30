@@ -1,0 +1,70 @@
+# Tài liệu Tính năng (Features Documentation) - AlbionPulse
+
+Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật của các tính năng mới được phát triển trong dự án **AlbionPulse**.
+
+---
+
+## 1. Hệ thống Đa ngôn ngữ (Localization)
+
+### Mục đích & Phạm vi
+- Hỗ trợ chuyển đổi linh hoạt giữa **Tiếng Việt** (ngôn ngữ mặc định) và **Tiếng Anh**.
+- Tuân thủ nguyên tắc chọn lọc thuật ngữ game: Giữ nguyên các từ ngữ thông dụng mà cộng đồng game thủ Albion Online tại Việt Nam sử dụng phổ biến (ví dụ: *Silver, Fame, DPS, Market, Flip, Tier, Enchantment, ROI, Caerleon, v.v.*) để đảm bảo độ tự nhiên và dễ hiểu nhất.
+
+### Cơ chế hoạt động
+- **Kiến trúc:** Dựa trên `DynamicResource` của Avalonia kết hợp với `LocalizationService`.
+- **Nguồn tài nguyên:**
+  - `AlbionDataAvalonia/Localization/Strings.vi-VN.axaml`: ResourceDictionary chứa bản dịch tiếng Việt.
+  - `AlbionDataAvalonia/Localization/Strings.en-US.axaml`: ResourceDictionary chứa chuỗi gốc tiếng Anh.
+- **Cơ chế chuyển đổi runtime:**
+  - `LocalizationService.SetLanguage(string cultureCode)` nạp tệp XAML tương ứng qua `AvaloniaXamlLoader`.
+  - Thay thế hoặc merge trực tiếp vào `Application.Current.Resources.MergedDictionaries`.
+  - Toàn bộ giao diện XAML sử dụng `{DynamicResource String_KeyName}` sẽ tự động cập nhật ngay lập tức mà không cần khởi động lại ứng dụng.
+  - Tùy chọn ngôn ngữ được lưu cố định vào `user_settings.json`.
+
+---
+
+## 2. Bảng màu Hiện đại (Modern Slate/Zinc Dark Theme)
+
+### Mục đích
+- Khắc phục tình trạng giao diện màu nâu đất sẫm (`#5D4037`, `#3B0F0B`) tương phản kém, gây khó đọc chữ và số liệu nhỏ khi chơi game trong phòng tối.
+
+### Cấu hình màu sắc
+- **Nền chính (Window/App Background):** `#121214` (Deep Zinc/Slate).
+- **Thẻ nội dung & Khung viền (Cards/Surfaces):** `#1E1E24` với viền `#2E2E38`.
+- **Màu điểm nhấn (Accents):**
+  - Vàng Gold/Orange (`#F59E0B`): Đại diện cho Silver, Giá trị thị trường và Trạng thái chính.
+  - Xanh Emerald (`#10B981`): Đại diện cho Lợi nhuận ròng dương, Hồi máu, Trạng thái thành công.
+  - Đỏ Ruby (`#EF4444`): Đại diện cho Lỗ vốn, Sát thương, Cảnh báo.
+  - Xám Bạc (`#A1A1AA` & `#E4E4E7`): Chữ phụ và chữ chính độ tương phản cao đạt chuẩn WCAG.
+
+---
+
+## 3. Bộ phân tích Lợi nhuận Flip tại Local (Flip Profit Analyzer)
+
+### Mục đích
+- Cung cấp công cụ tính toán và theo dõi biên độ lợi nhuận từ việc buôn bán/lật đồ trên thị trường (Market Flips) hoàn toàn cục bộ (Local / Offline), không cần phụ thuộc vào dịch vụ trả phí bên ngoài.
+
+### Thuật toán ghép cặp (Matching Engine - FIFO)
+1. **Dữ liệu đầu vào:** Bảng `Trades` trong SQLite cục bộ (`Operation = Buy` hoặc `Operation = Sell`, `Deleted = false`).
+2. **Quy trình khớp lệnh FIFO (First-In, First-Out):**
+   - Đọc các giao dịch theo thứ tự thời gian tăng dần (`DateTime ASC`).
+   - Phân loại đơn `Buy` vào hàng đợi (Buy Queue) theo chìa khóa:
+     - Chế độ thường: `(ItemId, QualityLevel, LocationId)`
+     - Chế độ Cross-city: `(ItemId, QualityLevel)` (bỏ qua điều kiện LocationId để ghép mua ở TP này bán ở TP khác).
+   - Khi gặp một đơn `Sell`:
+     - Tìm lô hàng `Buy` có sẵn trong hàng đợi theo thứ tự từ cũ nhất đến mới nhất.
+     - Khớp trừ số lượng:
+       - Nếu số lượng Sell nhỏ hơn số lượng Buy: Trừ bớt số lượng lô Buy, sinh ra một bản ghi **Closed Flip** tương ứng.
+       - Nếu số lượng Sell lớn hơn: Khớp hết lô Buy đó và tiếp tục lấy tiếp lô Buy kế tiếp cho đến khi đủ số lượng Sell (hoặc hết hàng trong hàng đợi).
+3. **Phân loại trạng thái:**
+   - **Closed Flips (Đã hoàn tất):** Các cặp Buy ↔ Sell đã được khớp trọn vẹn hoặc khớp từng phần.
+   - **Open Flips / Inventory (Đang mở / Tồn kho):** Các lô hàng Mua chưa có đơn Bán tương ứng. Hiển thị số lượng tồn và giá vốn trung bình.
+
+### Công thức tính tài chính & Thuế
+- **Tổng chi phí mua:** `UnitSilver (Buy) × Amount`.
+- **Tổng doanh thu bán:** `UnitSilver (Sell) × Amount`.
+- **Thuế & Phí giao dịch:**
+  - Có Premium: 2.5% Setup Fee + 4.0% Sales Tax = **6.5%**.
+  - Không có Premium: 5.0% Setup Fee + 8.0% Sales Tax = **13.0%**.
+- **Lợi nhuận ròng (Net Profit):** `Doanh thu bán - Thuế bán - Chi phí mua`.
+- **Tỷ suất lợi nhuận (ROI):** `(Net Profit / Chi phí mua) × 100%`.

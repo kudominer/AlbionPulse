@@ -319,6 +319,36 @@ public class UserSettings : INotifyPropertyChanged
         }
     }
 
+    private string language = "vi-VN";
+    public string Language
+    {
+        get => language;
+        set
+        {
+            if (language != value)
+            {
+                language = value;
+                OnPropertyChanged(nameof(Language));
+                Log.Information("Language set to {Language}", language);
+            }
+        }
+    }
+
+    private bool flipCrossCity = true;
+    public bool FlipCrossCity
+    {
+        get => flipCrossCity;
+        set
+        {
+            if (flipCrossCity != value)
+            {
+                flipCrossCity = value;
+                OnPropertyChanged(nameof(FlipCrossCity));
+                Log.Information("Flip cross city set to {FlipCrossCity}", flipCrossCity);
+            }
+        }
+    }
+
     protected virtual void OnPropertyChanged(string propertyName)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
