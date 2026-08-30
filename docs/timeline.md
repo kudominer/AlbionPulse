@@ -50,6 +50,12 @@
 | **30/08/2026 13:00** | Quy chuẩn hóa IDE Global Rules | ✅ Hoàn thành | `d901548`: Tích hợp quy tắc Timeline vào `AGENTS.md` |
 | **30/08/2026 13:05** | Mở rộng Timeline & Cơ chế Bàn giao Agent | ✅ Hoàn thành | `0bf5b39`, `821d114`: Hoàn thiện mục bàn giao Agent |
 | **30/08/2026 13:25** | Smart Launcher, Auto-Connect & Performance Rules | ✅ Hoàn thành | Triển khai One-Click Play, Process Watcher, Shortcut Desktop & Rule tối ưu máy phổ thông |
+| **30/08/2026 15:00** | Thiết lập điều phối 2 Agent (Leader+QC) | ✅ Hoàn thành | Worktree Agy/Omp, RULES_AGY.md, RULES_OMP.md, luồng prompt→báo cáo |
+| **30/08/2026 15:30** | Vòng 1: SQLite Thread-Safety + Combat/Loot Persistence | ✅ Hoàn thành | `5c710a1` (Agy): `DbWriteLock`, WAL mode, persist Combat/Loot |
+| **30/08/2026 15:30** | Vòng 1: UI/UX Nâng cao (Slate, Virtualization, Mutex) | ✅ Hoàn thành | `1735838` (Omp): Slate DataGrid, Dashboard Hero Card, Named Mutex |
+| **30/08/2026 16:00** | Merge Vòng 1 lên master | ✅ Hoàn thành | `6e2ee8c`: Build 0 Error |
+| **30/08/2026 16:30** | Thiết lập Chính sách Compliance & Ban-Risk | ✅ Hoàn thành | `69f02dd`: Cắm AGENTS.md, RULES, `docs/compliance.md` |
+| **30/08/2026 17:30** | Vòng 2 (Compliance): Tắt hoàn toàn Upload | ✅ Hoàn thành | `9c7b2c4` (Agy) + `9478615` (Omp), merge `067a864`: Build 0 Error, app KHÔNG còn gửi dữ liệu lên |
 
 ---
 
@@ -72,6 +78,21 @@
   3. `SettingsView.axaml` & `SettingsViewModel.cs`: Thêm Card cấu hình đường dẫn game, nút tự động dò tìm và checkbox tự kết nối.
   4. Cập nhật `App.axaml.cs`: Tự động kích hoạt watcher khi mở app.
   5. Cập nhật `AGENTS.md`: Bổ sung quy tắc **Hiệu năng & Tương thích máy phổ thông** để đảm bảo app luôn mượt mà khi đóng gói Release.
+
+### Giai đoạn 5: Thiết lập Điều phối 2 Agent & Vòng 1 (SQLite + UI/UX)
+- **Bối cảnh:** User muốn vận hành dự án qua **herdr** với Claude Code làm **Leader + Planner + QC**, điều phối 2 Agent: **Agy** (Data/Backend) và **Omp** (UI/UX), mỗi Agent một worktree/branch riêng.
+- **Triển khai Vòng 1:**
+  1. ✅ **Agy (Data/Backend)** — SQLite Thread-Safety toàn cục: mở rộng `LocalContext.DbWriteLock` (SemaphoreSlim) cho ~100% writer, bật **WAL mode** + `busy_timeout`, kế thừa & sửa persist **Combat/Loot Tracker** (checkpoint, recovery, upsert). Commit `5c710a1`.
+  2. ✅ **Omp (UI/UX)** — Slate Theme đồng bộ DataGrid + **UI Virtualization**, Dashboard **Gaming Launcher Hero Card** + Empty States, thay `Process.Kill()` bằng **Named Mutex**, Localization đủ vi/en. Commit `1735838`.
+  3. ✅ QC qua Git (không file chồng nhau, build 0 Error), merge `6e2ee8c`.
+
+### Giai đoạn 6: Chính sách Compliance & Vòng 2 (Tắt Hoàn Toàn Upload)
+- **Bối cảnh & quyết định của User:** User lo ngại rủi ro bị SBI (Sandbox Interactive) nghi ngờ / ban account. Yêu cầu hợp pháp hóa app tối đa, áp dụng cho **mọi tính năng hiện tại và tương lai**. Khi được giải thích dễ hiểu, User chốt: **"Tắt hoàn toàn dữ liệu gửi lên, giữ nguyên dữ liệu tải về"**; và về giao diện: **"Xóa hẳn mục Uploads"**.
+- **Chính sách cắm vào:** `AGENTS.md` (repo + `.gemini/config`), `RULES_AGY.md`, `RULES_OMP.md`, `docs/compliance.md`. 3 điều **TUYỆT ĐỐI CẤM**: inject/hook/đọc bộ nhớ game, auto-click/bot/macro, gửi/inject packet. Chỉ capture thụ động `DeviceModes.None`. Upload opt-in (mặc định TẮT). Rào chặn QC: tính năng nhạy cảm → hỏi chủ dự án trước.
+- **Triển khai Vòng 2:**
+  1. ✅ **Agy** — Vô hiệu hóa 100% luồng **gửi dữ liệu lên** tại 2 cổng trung tâm `AFMUploader.cs` + `Uploader.cs` (chuyển mọi `Upload(...)`/`UploadData`/`UploadWithPow` thành no-op, bỏ giải PoW), khóa cứng `UploadSpecsToAfm = false`. **Giữ nguyên toàn bộ tải về** (GET: giá, ảnh, mob, map, update check). Commit `9c7b2c4`.
+  2. ✅ **Omp** — **Xóa hẳn** tab "Uploads" & "Sharing" khỏi `SettingsView.axaml`, dọn code-behind + ViewModel (bỏ timer PoW). Commit `9478615`.
+  3. ✅ QC: grep xác nhận **không còn `.PostAsync`/`.PutAsync`/`.PatchAsync`** trong toàn bộ `Network/`; dữ liệu tải về giữ nguyên; build master **0 Error**. Merge `067a864`.
 
 ---
 
@@ -114,21 +135,29 @@ AlbionDataAvalonia/
 > **DÀNH CHO AI AGENT TIẾP THEO:** Đọc kỹ phần này để nắm bắt ngay lập tức bối cảnh, tình trạng hiện tại và các việc cần làm tiếp theo mà không làm gián đoạn trải nghiệm của người dùng!
 
 ### A. Tình trạng Hiện tại của Dự án (Current State)
-- **Đã hoàn thành 100% trong phiên này:**
+- **Đã hoàn thành 100% trong phiên này (UI/Feature cơ bản):**
   1. ✅ **Việt hóa giao diện chọn lọc:** Hoàn tất hệ thống Localization qua `Strings.vi-VN.axaml`, `Strings.en-US.axaml` và `LocalizationService.cs`.
   2. ✅ **Modern Slate/Zinc Dark Theme:** Bảng màu tối hiện đại (`#18181B`, `#202024`, `#2E2E38`, `#F59E0B`, `#10B981`).
   3. ✅ **Module Flip Market (Local Flip Profit Analyzer):** Engine FIFO, thuế 6.5%/13%, Cross-City, Closed/Open DataGrids.
   4. ✅ **Hệ sinh thái Smart Launcher & Auto-Connect:** One-click play trên Dashboard, Process Watcher tự động đánh thức sniffer khi mở game, tạo Desktop Shortcut 1-chạm, cấu hình trong Settings.
   5. ✅ **Quy tắc Tối ưu Máy Phổ thông:** Tích hợp vào `AGENTS.md` cam kết tối ưu CPU/RAM, async, virtualization sẵn sàng đóng gói GitHub Release.
-  6. ✅ **Biên dịch & Đồng bộ:** Solution build thành công với .NET 10 SDK (`0 Error(s)`). Toàn bộ mã nguồn, tài liệu và artifacts đã được commit bằng tiếng Việt và push lên nhánh `master` của GitHub [kudominer/AlbionPulse](https://github.com/kudominer/AlbionPulse).
+- **Đã hoàn thành Vòng 1 (Điều phối 2 Agent — Data + UI):**
+  6. ✅ **SQLite Thread-Safety toàn cục:** `LocalContext.DbWriteLock` cho ~100% writer, **WAL mode** + `busy_timeout`, persist **Combat/Loot** (checkpoint, recovery, upsert). (Agy, merge `6e2ee8c`)
+  7. ✅ **UI/UX nâng cao:** Slate DataGrid + UI Virtualization, Dashboard Gaming Launcher Hero Card + Empty States, **Named Mutex** chống chạy trùng, Localization đủ vi/en. (Omp)
+- **Đã hoàn thành Vòng 2 (Chính sách Compliance — BẮT BUỘC duy trì):**
+  8. ✅ **Tắt hoàn toàn dữ liệu gửi lên:** `AFMUploader.cs` + `Uploader.cs` thành no-op (mọi `Upload`/`UploadData`/`UploadWithPow` không gửi HTTP, bỏ giải PoW); `UploadSpecsToAfm` khóa cứng `false`. **Giữ nguyên 100% dữ liệu tải về** (GET: giá, ảnh, mob, map, update check). (Agy, merge `067a864`)
+  9. ✅ **Xóa hẳn mục "Uploads"/"Sharing"** khỏi giao diện Cài đặt; dọn code-behind & ViewModel (bỏ timer PoW). (Omp)
+  10. ✅ **Chính sách Albion Compliance & Ban-Risk** được cắm vào `AGENTS.md` (repo + `.gemini/config`), `RULES_AGY.md`, `RULES_OMP.md`, `docs/compliance.md` — áp dụng **mọi tính năng hiện tại & tương lai**, mọi phiên, mọi Agent.
+- **Trạng thái build:** Solution build **0 Error** (master sau merge). Chưa test runtime chạy app đầy đủ sau Vòng 2 (đề nghị mở app thử: UI không còn mục Uploads; không còn gửi dữ liệu lên).
 
 ### B. Bối cảnh & Dự định Tiếp theo của User (Immediate User Intent & Next Actions)
 1. **User đang kiểm thử thực tế:**
-   - User đang/sẽ mở `AFMDataClient.exe` hoặc bấm nút **"🚀 Khởi chạy Albion Online"** trên Dashboard để vào game test thực tế khả năng tự động bắt dữ liệu và tạo shortcut ngoài Desktop.
-2. **Kế hoạch phát triển tiếp theo khi User yêu cầu tiếp (Phase 2):**
-   - **Trọng tâm 1:** Sửa triệt để bug mất dữ liệu khi văng game/reconnect bằng cách persist **Combat Tracker** và **Loot Tracker** xuống SQLite (mô hình `GatheringTrackerService`).
-   - **Trọng tâm 2:** Thêm quản lý Scope / Semaphore cho `LocalContext` để bảo đảm thread-safety cho SQLite.
-   - **Trọng tâm 3:** Sửa cơ chế chống chạy trùng `CheckAppAlreadyRunning()` trong `App.axaml.cs` sang `Named Mutex`.
+   - User nên mở lại `AFMDataClient.exe` để xác nhận sau Vòng 2: **màn hình Cài đặt không còn mục Uploads/Sharing**, và app **không còn gửi bất kỳ dữ liệu nào lên internet** (chỉ còn tải dữ liệu tham chiếu về để tra cứu).
+   - Vẫn kiểm thử tiếp khả năng tự động bắt dữ liệu khi vào game và tạo shortcut ngoài Desktop.
+2. **Lưu ý Compliance (BẮT BUỘC mọi phiên):** Mọi tính năng mới phải qua **rào chặn compliance** trong `docs/compliance.md` — không inject/đọc bộ nhớ, không auto-click/bot, không gửi packet, upload luôn tắt. Tính năng nhạy cảm → **hỏi chủ dự án trước**.
+3. **Kế hoạch phát triển tiếp theo khi User yêu cầu (Phase 2):**
+   - **Tùy chọn:** Dọn dẹp code chết còn sót từ Vòng 2 — các field/property/command không còn UI dùng trong `SettingsViewModel.cs` (PoW stats, shared-users) và các thuộc tính upload trong `UserSettings.cs` (`DesiredThreadCount`, `MaxThreadCount`, `UploadSpecsToAfm`) — xóa hoặc giữ tối thiểu, sau khi chắc UI không còn tham chiếu.
+   - **Khác:** Tiếp tục chi tiết hóa / sửa lỗi các module hiện có theo yêu cầu mới của User.
 
 ### C. Hướng dẫn Thao tác cho Agent Tiếp theo:
 - **Biên dịch thử nghiệm:** `C:\Users\User\.dotnet\dotnet.exe build -c Debug AlbionDataAvalonia.sln`
