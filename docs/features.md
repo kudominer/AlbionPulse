@@ -76,7 +76,7 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
 - **Chiều tính đúng:**
   - Ở chợ **MUA**: lấy lệnh **bán (offer) giá thấp nhất** — đây là giá thực tế bạn phải trả để mua.
   - Ở chợ **BÁN**: lấy lệnh **mua (request) giá cao nhất** — đây là giá thực tế bạn nhận khi bán.
-  - `NetProfit = (Sell − Buy) − Sell × 6.5%` (phí bán); `ROI = NetProfit / Buy × 100%`.
+  - `NetProfit = Sell × (1 − 6.5%) − Buy` (giá bán sau phí trừ giá mua); `ROI = NetProfit / Buy × 100%`.
   - **Hiện TẤT CẢ items đã quét** (không lọc theo lãi): item đủ 2 phía hiện lãi/ROI;
     item chỉ ở 1 chợ vẫn hiện tên + giá (phía kia = 0). Sắp xếp: lãi cao → cả 2 phía → 1 phía.
   - **Đơn vị giá:** `MarketOrder.UnitPriceSilver` lưu từ packet Photon theo đơn vị gốc

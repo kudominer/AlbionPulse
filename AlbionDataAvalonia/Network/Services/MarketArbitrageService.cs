@@ -126,7 +126,9 @@ public class MarketArbitrageService
             double roiPercent;
             if (buyPrice > 0 && sellPrice > 0)
             {
-                netProfit = (long)(sellPrice - buyPrice) - (long)(sellPrice * SellFeeRate);
+                // Net profit = sell price after 6.5% fee − buy price
+                // i.e. what you actually receive when selling minus what you paid to buy
+                netProfit = (long)(sellPrice * (1.0 - SellFeeRate)) - (long)buyPrice;
                 roiPercent = (double)netProfit / buyPrice * 100.0;
             }
             else
