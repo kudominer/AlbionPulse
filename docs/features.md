@@ -76,7 +76,13 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
 - **Chiều tính đúng:**
   - Ở chợ **MUA**: lấy lệnh **bán (offer) giá thấp nhất** — đây là giá thực tế bạn phải trả để mua.
   - Ở chợ **BÁN**: lấy lệnh **mua (request) giá cao nhất** — đây là giá thực tế bạn nhận khi bán.
-  - `NetProfit = (Sell − Buy) − Sell × 6.5%` (phí bán); `ROI = NetProfit / Buy × 100%`; chỉ giữ `NetProfit > 0`.
+  - `NetProfit = (Sell − Buy) − Sell × 6.5%` (phí bán); `ROI = NetProfit / Buy × 100%`.
+  - **Hiện TẤT CẢ items đã quét** (không lọc theo lãi): item đủ 2 phía hiện lãi/ROI;
+    item chỉ ở 1 chợ vẫn hiện tên + giá (phía kia = 0). Sắp xếp: lãi cao → cả 2 phía → 1 phía.
+  - **Đơn vị giá:** `MarketOrder.UnitPriceSilver` lưu từ packet Photon theo đơn vị gốc
+    (= silver × 10.000) giống `Trade.cs` (`/ 10000.0`). Scanner chia `/ 10_000` khi nạp giá
+    mua/bán (so sánh min/max trên giá thô vì chia hằng số không đổi thứ tự) → cột
+    Giá Mua / Giá Bán / Lãi / ROI hiển thị silver thật, không bị inflated ×10.000.
 - **Location của order:** gói tin chợ **không gửi `LocationId`**; handler gán **theo vị trí nhân vật lúc lướt**
   (`playerState.Location.Id`) → orders quét ở Caerleon mang location 3005, quét ở Black Market mang 3003.
 - **Cache:** `TradeService` lưu order keyed theo `Id`, cap **20000**, evict **FIFO thật** (queue thứ tự chèn)

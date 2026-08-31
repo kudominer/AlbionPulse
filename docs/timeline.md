@@ -62,6 +62,8 @@
 | **30/08/2026 20:15** | Fix Flip Maker "Quét chợ" (đúng chiều arbitrarge) + Dashboard thành chỉ số Market offline | ✅ Hoàn thành | `c1249f2`: Sửa `MarketArbitrageService` (mua rẻ→bán đắt), bỏ thống kê upload vô nghĩa trên Tổng quan, build 0 Error |
 | **30/08/2026 21:45** | Fix tận gốc "Quét chợ vẫn trống" — default chiều AFM + cache đủ 2 phía | ✅ Hoàn thành | `???`: Default mua/bán đổi sang Mua=Caerleon(3005)/Bán=BlackMarket(3003) + cache 20000 FIFO thật (chống đá nhau offers/requests), sửa luôn cả `UserSettings.json`, build 0 Error |
 | **30/08/2026 23:20** | Fix lần 3 "Quét chợ vẫn trống" — race khởi động: dropdown dựng TRƯỚC khi danh sách địa điểm tải xong | ✅ Hoàn thành | `8f0fbf7`: thêm event `AlbionLocations.LocationsReady` → `FlipProfitViewModel` repin dropdown + fallback parse số; build 0 Error |
+| **31/08/2026 01:15** | "Quét chợ" hiện TẤT CẢ items đã quét (không lọc theo lãi/thiếu 1 phía) | ✅ Hoàn thành | `bff3440`: bỏ filter `netProfit>0` + thiếu 1 phía → item 1 chợ vẫn hiện tên+giá; build 0 Error |
+| **31/08/2026 08:00** | Fix giá "Quét chợ" sai ×10.000 lần (hiện 477 tỷ thay vì 47 triệu) | ✅ Hoàn thành | `3531d5c`: `MarketOrder.UnitPriceSilver` lưu đơn vị gốc (= silver×10.000) như `Trade.cs`; scanner chia `/10_000` khi nạp giá → cột Giá Mua/Bán/Lãi/ROI đúng silver; build 0 Error |
 
 ---
 
