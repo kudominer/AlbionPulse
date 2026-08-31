@@ -30,6 +30,11 @@ public class MarketArbitrageService
     /// <summary>Default sell market fee/tax (6.5%) applied on the sell price, mirroring FlipAnalyzerService's 0.065 premium.</summary>
     private const double SellFeeRate = 0.065;
 
+    // MarketOrder.UnitPriceSilver is stored in the game's native unit (= silver * 10,000),
+    // exactly as captured from the photon packets. All prices must be divided by this factor to
+    // display real silver. (Trade.cs does the same: order.UnitPriceSilver / 10000.0.)
+    private const ulong SilverUnitDivisor = 10_000;
+
     public MarketArbitrageService(TradeService tradeService, ItemsIdsService itemsIdsService)
     {
         _tradeService = tradeService;
@@ -73,6 +78,9 @@ public class MarketArbitrageService
             ulong? buyUnitPrice = null;
             // Sell price: HIGHEST request (AuctionType.request) at the sell market
             ulong? sellUnitPrice = null;
+            // Raw packet prices (×10,000) used only for ordering the min/max comparison
+            ulong? buyUnitRawPrice = null;
+            ulong? sellUnitRawPrice = null;
             uint? offerAmount = null;
             uint? requestAmount = null;
 
@@ -83,18 +91,22 @@ public class MarketArbitrageService
                 if (order.AuctionType == AuctionType.offer && marketId == buyMarketLocationId)
                 {
                     offersAtBuyMarket++;
-                    if (buyUnitPrice == null || order.UnitPriceSilver < buyUnitPrice.Value)
+                    // Compare on the raw packet value (a constant divisor doesn't change the order),
+                    // but store the silver value (divide by 10,000) for display and math.
+                    if (buyUnitPrice == null || order.UnitPriceSilver < buyUnitRawPrice)
                     {
-                        buyUnitPrice = order.UnitPriceSilver;
+                        buyUnitRawPrice = order.UnitPriceSilver;
+                        buyUnitPrice = order.UnitPriceSilver / SilverUnitDivisor;
                         offerAmount = order.Amount;
                     }
                 }
                 else if (order.AuctionType == AuctionType.request && marketId == sellMarketLocationId)
                 {
                     requestsAtSellMarket++;
-                    if (sellUnitPrice == null || order.UnitPriceSilver > sellUnitPrice.Value)
+                    if (sellUnitPrice == null || order.UnitPriceSilver > sellUnitRawPrice)
                     {
-                        sellUnitPrice = order.UnitPriceSilver;
+                        sellUnitRawPrice = order.UnitPriceSilver;
+                        sellUnitPrice = order.UnitPriceSilver / SilverUnitDivisor;
                         requestAmount = order.Amount;
                     }
                 }
