@@ -94,6 +94,12 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
   dù dữ liệu đầy đủ. Fix: `AlbionLocations` phát **event `LocationsReady`** ngay khi tải xong;
   ViewModel subscribe và **repin `Mua tại`/`Bán tại`** trên UI thread; `GetSelectedMarketId` có
   fallback parse số (3005/3003). Không gọi mạng thêm — chỉ chờ dữ liệu sẵn sàng.
+- **Chống treo khi lướt chợ nhanh (debounce):** `OnMarketOrdersChanged` bắn mỗi batch packet chợ
+  (chạy trên thread mạng). Nếu mỗi lần bắn đều `Post` một `Compute()` lên UI thread thì lướt nhanh
+  (burst) làm ngập UI thread → app lag rồi treo/crash. Fix: debounce cộng dồn mọi event trong cửa sổ
+  **250 ms** thành **một** lần refresh duy nhất (dùng `CancellationTokenSource`); nếu refresh bị
+  bỏ qua vì đang load danh sách flip, đánh dấu `_scannerRefreshPending` để chạy lại sau. Áp dụng cả
+  cho thống kê Market ở Dashboard (`OnMarketOrdersChangedForStats`).
 
 ---
 

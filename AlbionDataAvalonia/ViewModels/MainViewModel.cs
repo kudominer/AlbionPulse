@@ -334,6 +334,7 @@ public partial class MainViewModel : ViewModelBase
     private int oldRunningTasksCount = 0;
     private bool sidebarStatusRefreshQueued;
     private CancellationTokenSource? loginCancellationTokenSource;
+    private CancellationTokenSource? _marketStatsRefreshCts;
     private bool loginCanceledByUser;
 
     public MainViewModel()
@@ -549,13 +550,26 @@ public partial class MainViewModel : ViewModelBase
 
     private void OnMarketOrdersChangedForStats()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        // Browsing the market fast fires this per batch; each refresh scans the full market-order
+        // cache on the UI thread. Debounce the burst into a single refresh so fast scrolling can't
+        // flood the UI thread with snapshot scans.
+        _marketStatsRefreshCts?.Cancel();
+        var cts = _marketStatsRefreshCts = new CancellationTokenSource();
+        Dispatcher.UIThread.Post(async () =>
         {
-            Dispatcher.UIThread.Post(RefreshMarketOrderStats);
-            return;
-        }
-
-        RefreshMarketOrderStats();
+            try
+            {
+                await Task.Delay(250, cts.Token);
+                if (!cts.IsCancellationRequested)
+                {
+                    RefreshMarketOrderStats();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // A newer refresh was scheduled — nothing to do.
+            }
+        });
     }
 
     private void RefreshMarketOrderStats()

@@ -64,6 +64,8 @@
 | **30/08/2026 23:20** | Fix lần 3 "Quét chợ vẫn trống" — race khởi động: dropdown dựng TRƯỚC khi danh sách địa điểm tải xong | ✅ Hoàn thành | `8f0fbf7`: thêm event `AlbionLocations.LocationsReady` → `FlipProfitViewModel` repin dropdown + fallback parse số; build 0 Error |
 | **31/08/2026 01:15** | "Quét chợ" hiện TẤT CẢ items đã quét (không lọc theo lãi/thiếu 1 phía) | ✅ Hoàn thành | `bff3440`: bỏ filter `netProfit>0` + thiếu 1 phía → item 1 chợ vẫn hiện tên+giá; build 0 Error |
 | **31/08/2026 08:00** | Fix giá "Quét chợ" sai ×10.000 lần (hiện 477 tỷ thay vì 47 triệu) | ✅ Hoàn thành | `3531d5c`: `MarketOrder.UnitPriceSilver` lưu đơn vị gốc (= silver×10.000) như `Trade.cs`; scanner chia `/10_000` khi nạp giá → cột Giá Mua/Bán/Lãi/ROI đúng silver; build 0 Error |
+| **31/08/2026 (chiều)** | Công thức lãi ròng rõ nghĩa hơn (kết quả không đổi) | ✅ Hoàn thành | `3c2d896`: `NetProfit = Sell×0.935 − Buy` thay vì `(Sell−Buy) − Sell×6.5%`; cùng giá trị, minh bạch hơn; build 0 Error |
+| **31/08/2026 (chiều)** | Chống treo/crash khi lướt chợ quá nhanh (burst packet) | ✅ Hoàn thành | `(sắp commit)`: `OnMarketOrdersChanged` bắn mỗi batch chợ trên thread mạng → mỗi lần đều `Post` `Compute()` lên UI thread ngập khi lướt nhanh. Fix: debounce 250ms cộng dồn burst thành 1 refresh + `_scannerRefreshPending` chạy lại nếu đang load; áp dụng cho scanner & thống kê Market; build 0 Error |
 
 ---
 

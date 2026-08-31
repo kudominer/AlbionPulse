@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AlbionDataAvalonia.ViewModels;
@@ -20,6 +21,12 @@ public partial class FlipProfitViewModel : ViewModelBase
     private readonly SettingsManager _settingsManager;
     private readonly TradeService _tradeService;
     private readonly MarketArbitrageService _marketArbitrageService;
+
+    // Debounce window for the scanner refresh: collapse bursts of market-order batches into a
+    // single Compute() on the UI thread so fast market scrolling can't freeze the UI.
+    private static readonly int ScannerRefreshDebounceMs = 250;
+    private CancellationTokenSource? _scannerRefreshCts;
+    private bool _scannerRefreshPending;
 
     [ObservableProperty]
     private ObservableCollection<ClosedFlip> closedFlips = [];
@@ -169,7 +176,27 @@ public partial class FlipProfitViewModel : ViewModelBase
 
     private void OnMarketOrdersChanged()
     {
-        Dispatcher.UIThread.Post(() => _ = LoadScannerAsync());
+        // Debounce: browsing the market fast fires OnMarketOrdersChanged many times in a burst
+        // (one per packet batch captured on the network thread). Posting a heavy Compute() to the
+        // UI thread for every batch saturates the UI thread and makes the app lag then freeze.
+        // Coalesce all events arriving within a short window into a single refresh.
+        _scannerRefreshCts?.Cancel();
+        var cts = _scannerRefreshCts = new CancellationTokenSource();
+        Dispatcher.UIThread.Post(async () =>
+        {
+            try
+            {
+                await Task.Delay(ScannerRefreshDebounceMs, cts.Token);
+                if (!cts.IsCancellationRequested)
+                {
+                    await LoadScannerAsync();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // A newer refresh was scheduled — nothing to do.
+            }
+        });
     }
 
     private string? ResolveFriendlyName(IReadOnlyList<string> friendlyNames, int? locationId, int fallbackId)
@@ -252,6 +279,11 @@ public partial class FlipProfitViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
+            if (_scannerRefreshPending)
+            {
+                _scannerRefreshPending = false;
+                _ = LoadScannerAsync();
+            }
         }
     }
 
@@ -330,7 +362,14 @@ public partial class FlipProfitViewModel : ViewModelBase
 
     public async Task LoadScannerAsync()
     {
-        if (IsLoading) return;
+        if (IsLoading)
+        {
+            // A flip-list load is running; remember this and re-run once it finishes so the
+            // latest market data isn't silently dropped.
+            _scannerRefreshPending = true;
+            return;
+        }
+        _scannerRefreshPending = false;
         IsLoading = true;
 
         try
@@ -356,6 +395,11 @@ public partial class FlipProfitViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
+            if (_scannerRefreshPending)
+            {
+                _scannerRefreshPending = false;
+                _ = LoadScannerAsync();
+            }
         }
     }
 }
