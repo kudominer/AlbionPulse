@@ -37,9 +37,10 @@ public class MarketArbitrageService
     }
 
     /// <summary>
-    /// Computes arbitrage opportunities between a Buy market and a Sell market.
-    /// Defaults (AFM flipper): Buy at the Caerleon Market (3005) — cheapest offers,
-    /// Sell to the Black Market (3003) — highest requests.
+    /// Computes cross-market scanner results from the in-memory snapshot.
+    /// Shows ALL items that have been scanned — items with both a buy-side offer
+    /// and a sell-side request display calculated profit; items at only one market
+    /// still appear with the available price (the other side shows 0).
     /// </summary>
     /// <param name="buyMarketLocationId">Market location id where we buy (cheapest sell/offer order).</param>
     /// <param name="sellMarketLocationId">Market location id where we sell (highest buy/request order).</param>
@@ -55,27 +56,24 @@ public class MarketArbitrageService
         var buyMarketName = GetMarketName(buyMarketLocationId);
         var sellMarketName = GetMarketName(sellMarketLocationId);
 
-        var opportunities = new List<ArbitrageOpportunity>();
+        var results = new List<ArbitrageOpportunity>();
 
-        // Diagnostic counters to verify the captured data actually lines up with the
-        // selected buy/sell markets. Helps catch location-assignment regressions.
+        // Diagnostic counters
         int offersAtBuyMarket = 0;
         int requestsAtSellMarket = 0;
-        int ignoredUnknownLocation = 0;
+        int itemsBothMarkets = 0;
+        int itemsOneMarket = 0;
 
         var groups = snapshot
             .GroupBy(o => (o.ItemTypeId, o.QualityLevel, o.EnchantmentLevel));
 
         foreach (var group in groups)
         {
-            // Buy price: CHEAPEST sell order (AuctionType.offer) at the Buy market —
-            // the price we pay to acquire the item there.
+            // Buy price: CHEAPEST offer (AuctionType.offer) at the buy market
             ulong? buyUnitPrice = null;
-            uint? offerAmount = null;
-
-            // Sell price: HIGHEST buy order (AuctionType.request) at the Sell market —
-            // the price we receive when selling the item there.
+            // Sell price: HIGHEST request (AuctionType.request) at the sell market
             ulong? sellUnitPrice = null;
+            uint? offerAmount = null;
             uint? requestAmount = null;
 
             foreach (var order in group)
@@ -100,50 +98,68 @@ public class MarketArbitrageService
                         requestAmount = order.Amount;
                     }
                 }
-                else
-                {
-                    ignoredUnknownLocation++;
-                }
             }
 
-            if (sellUnitPrice == null || buyUnitPrice == null || buyUnitPrice.Value == 0)
+            // Skip items with no data at either market
+            if (buyUnitPrice == null && sellUnitPrice == null)
             {
                 continue;
             }
 
-            long netProfit = (long)(sellUnitPrice.Value - buyUnitPrice.Value) - (long)(sellUnitPrice.Value * SellFeeRate);
-            if (netProfit <= 0)
+            ulong buyPrice = buyUnitPrice ?? 0;
+            ulong sellPrice = sellUnitPrice ?? 0;
+
+            // Calculate profit only when both sides exist
+            long netProfit;
+            double roiPercent;
+            if (buyPrice > 0 && sellPrice > 0)
             {
-                continue;
+                netProfit = (long)(sellPrice - buyPrice) - (long)(sellPrice * SellFeeRate);
+                roiPercent = (double)netProfit / buyPrice * 100.0;
+            }
+            else
+            {
+                netProfit = 0;
+                roiPercent = 0;
             }
 
-            double roiPercent = (double)netProfit / buyUnitPrice.Value * 100.0;
+            if (buyPrice > 0 && sellPrice > 0)
+            {
+                itemsBothMarkets++;
+            }
+            else
+            {
+                itemsOneMarket++;
+            }
 
-            opportunities.Add(new ArbitrageOpportunity
+            results.Add(new ArbitrageOpportunity
             {
                 ItemId = group.Key.ItemTypeId,
                 ItemName = _itemsIdsService.GetUsNameByUniqueName(group.Key.ItemTypeId),
                 QualityLevel = group.Key.QualityLevel,
                 EnchantmentLevel = group.Key.EnchantmentLevel,
-                Amount = requestAmount ?? 0,
+                Amount = requestAmount ?? offerAmount ?? 0,
                 BuyLocationId = buyMarketLocationId.ToString(),
                 BuyLocationName = buyMarketName,
                 SellLocationId = sellMarketLocationId.ToString(),
                 SellLocationName = sellMarketName,
-                BuyUnitSilver = buyUnitPrice.Value,
-                SellUnitSilver = sellUnitPrice.Value,
+                BuyUnitSilver = buyPrice,
+                SellUnitSilver = sellPrice,
                 NetProfitSilver = netProfit,
                 RoiPercent = roiPercent
             });
         }
 
-        Log.Debug("Market arbitrage: computed {Count} opportunities (buy market {BuyId} {BuyName}, sell market {SellId} {SellName}; " +
-            "snapshot {SnapshotCount}, offers@buy {OffersAtBuy}, requests@sell {RequestsAtSell}, ignored {Ignored})",
-            opportunities.Count, buyMarketLocationId, buyMarketName, sellMarketLocationId, sellMarketName,
-            snapshot.Count, offersAtBuyMarket, requestsAtSellMarket, ignoredUnknownLocation);
+        Log.Debug("Market arbitrage: computed {Count} items (buy {BuyId} {BuyName}, sell {SellId} {SellName}; " +
+            "snapshot {SnapshotCount}, offers@buy {OffersAtBuy}, requests@sell {RequestsAtSell}, both={Both}, one={One})",
+            results.Count, buyMarketLocationId, buyMarketName, sellMarketLocationId, sellMarketName,
+            snapshot.Count, offersAtBuyMarket, requestsAtSellMarket, itemsBothMarkets, itemsOneMarket);
 
-        return opportunities
+        // Sort: profitable first (descending), then items with both sides, then one-side items
+        return results
             .OrderByDescending(o => o.NetProfitSilver)
+            .ThenByDescending(o => o.BuyUnitSilver > 0 && o.SellUnitSilver > 0 ? 1 : 0)
+            .ThenByDescending(o => o.BuyUnitSilver + o.SellUnitSilver)
             .ToList();
     }
 
