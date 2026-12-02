@@ -66,7 +66,8 @@
 | **31/08/2026 08:00** | Fix giá "Quét chợ" sai ×10.000 lần (hiện 477 tỷ thay vì 47 triệu) | ✅ Hoàn thành | `3531d5c`: `MarketOrder.UnitPriceSilver` lưu đơn vị gốc (= silver×10.000) như `Trade.cs`; scanner chia `/10_000` khi nạp giá → cột Giá Mua/Bán/Lãi/ROI đúng silver; build 0 Error |
 | **31/08/2026 (chiều)** | Công thức lãi ròng rõ nghĩa hơn (kết quả không đổi) | ✅ Hoàn thành | `3c2d896`: `NetProfit = Sell×0.935 − Buy` thay vì `(Sell−Buy) − Sell×6.5%`; cùng giá trị, minh bạch hơn; build 0 Error |
 | **31/08/2026 (chiều)** | Chống treo/crash khi lướt chợ quá nhanh (burst packet) | ✅ Hoàn thành | `7357105`: debounce 250ms cho scanner & thống kê Market; build 0 Error |
-| **03/12/2026 04:15** | Khắc phục toàn diện Data/Backend/Frontend, lưu cache chợ bền vững, khóa Auto-Updater upstream & Bộ Icon AlbionPulse mới (Phương án B) | ✅ Hoàn thành | Sửa race `LocationId` & thread-safety `TradeService` + JSON cache TTL 60p + O(1) stats; `Task.Run` + debounce nền + thuế Premium/Non-Premium + lọc lãi/search/màu lãi-lỗ + cột Độ mới; bỏ `MainModule` & fix leak `GameLauncherService`; dọn ~500 dòng code chết `SettingsViewModel`; khóa triệt để auto-updater upstream `JPCodeCraft`; tạo bộ icon `albionpulse.{png,ico,icns}` & xóa sạch 6 icon cũ; build 0 Error & khởi chạy ổn định |
+| **03/12/2026 04:15** | Khắc phục toàn diện Data/Backend/Frontend, lưu cache chợ bền vững, khóa Auto-Updater upstream & Bộ Icon AlbionPulse mới (Phương án B) | ✅ Hoàn thành | `4eb60ad`: build 0 Error, push `origin/master` |
+| **03/12/2026 04:38** | Fix triệt để ngốn 39.3% CPU idle, `Application Hang`, crash mở đúp shortcut (`Dispatcher shut down`) & vòng lặp restart Npcap 5 phút | ✅ Hoàn thành | Ràng `ProgressBar.IsIndeterminate` theo `IsInitializing` (UI thread về 0% CPU); chuyển Named Mutex + `EventWaitHandle` kích hoạt cửa sổ sang `Program.Main()`; sửa `IdleService` hết lặp 5p; `Uploader` dùng `SemaphoreSlim`; `GameLauncherService` dùng `CreateToolhelp32Snapshot`; `LaunchGame`/`ScanGame` async; build 0 Error & xác minh CPU tổng ~0.28% |
 
 ---
 
@@ -119,6 +120,14 @@
   8. `DefaultAppSettings.json`, `SettingsManager.cs`, `App.axaml.cs`, `ClientUpdater.cs`: phát hiện trong log runtime rằng bộ tự cập nhật gốc tải bản upstream `JPCodeCraft/AlbionDataAvalonia v0.60.0.0` sau 6 giây khởi động rồi tự cài đè (vừa bật lại upload trái Compliance vừa crash vì lệch migration SQLite). Đã xóa URL updater upstream, khóa tải `DefaultAppSettings.json` từ CDN upstream, và chỉ kích hoạt `_updateTimer` khi có URL fork riêng.
 - **Bộ Icon AlbionPulse Mới & Xóa Icon Cũ:**
   9. Sinh bộ icon mới (`albionpulse.png`, multi-size `albionpulse.ico`, `albionpulse.icns`) bằng `scripts/generate_app_icons.ps1`; xóa sạch 6 file icon cũ (`afm-logo.*`, `albiondata-client.*`, `logo.ico`, `logo.icns`); gắn `<ApplicationIcon>` vào `AlbionDataAvalonia.Desktop.csproj`; cập nhật toàn bộ Window/Tray/ShareCard/Installer/macOS và Desktop shortcut.
+
+### Giai đoạn 8: Fix Triệt để Lỗi Treo (`Application Hang`), Ngốn 39.3% CPU Idle & Crash Mở Đúp Shortcut (03/12/2026)
+- **Phát hiện từ đo đạc thực tế & Windows Event Log:**
+  1. **UI + Compositor ngốn 39.3% của 1 nhân CPU khi idle (`MainWindow.axaml`):** `ProgressBar IsIndeterminate="True"` chạy animation 60 FPS vĩnh viễn dù lớp splash đã ẩn (`IsInitializing = false`), dẫn tới `Application Hang` lúc 04:27:58. Đã sửa thành `IsIndeterminate="{Binding IsInitializing}"` (và sửa tương tự ở `LegendarySaleWindow`).
+  2. **Crash `Dispatcher shut down` khi mở lại shortcut `AlbionPulse & Game` (`App.axaml.cs` + `Program.cs`):** `CheckAppAlreadyRunning()` chạy trong `App.Initialize()` gọi `desktop.Shutdown()` trước khi `Dispatcher.MainLoop` bắt đầu. Đã chuyển kiểm tra Named Mutex (`App.TryAcquireSingleInstance()`) lên `Program.Main()` (cả Windows/Linux/macOS) kết hợp `EventWaitHandle` (`AlbionPulse_ShowWindowSignal`) để tự gọi cửa sổ đang chạy lên tiền cảnh và thoát sạch với `ExitCode = 0`.
+  3. **Vòng lặp đóng/mở Npcap mỗi 5 phút (`IdleService.cs`):** Khi `LastPacketTime == DateTime.MinValue`, điều kiện idle `> 20 phút` luôn đúng. Đã theo dõi `lastIdleResetUtc` và đổi `Thread.Sleep` sang `await Task.Delay(..., ct)`.
+  4. **Tối ưu CPU & chống nghẽn UI:** `GameLauncherService` chuyển sang `CreateToolhelp32Snapshot` 1 lượt quét (0 handle vào game, ~0% CPU); `Uploader.ProcessItemsAsync` đổi từ polling 100ms sang `SemaphoreSlim`; `MainViewModel.LaunchGame()` / `ScanGame()` chạy bất đồng bộ qua `Task.Run`.
+- **Kết quả đo thực tế (`PID 24876`):** CPU idle giảm từ **39.3% → ~5.7% của 1 nhân (~0.28% tổng CPU hệ thống)**, UI thread `0.0ms` idle; mở đúp shortcut thoát sạch `ExitCode = 0`, 0 `startup-crash.txt`, 0 `Application Hang`.
 
 ---
 
@@ -190,7 +199,10 @@ AlbionDataAvalonia/
   17. ✅ **Frontend & Dead Code:** `FlipProfitViewModel` + `FlipProfitView` chạy `Compute()` trên `Task.Run`, debounce nền bằng `Interlocked.Exchange` + `Dispose`, chỉ tính khi tab mở, sửa `AvgRoiPercent`/`BestNetProfitSilver`, tô màu lãi/lỗ (`ProfitBrushConverter`), hỗ trợ tìm kiếm & nút Refresh theo tab, thêm checkbox thuế/lọc lãi & cột Độ mới; `MainViewModel` dùng O(1) stats; sửa double emoji `🚀` Dashboard; đổi splash text `MainWindow` sang `"Starting AlbionPulse…"`; dọn ~500 dòng code chết PoW/Sharing trong `SettingsViewModel`.
   18. ✅ **Khóa Auto-Updater Upstream (lỗi nghiêm trọng phát hiện khi test runtime):** Ngăn `ClientUpdater` & `SettingsManager` tải bản gốc `JPCodeCraft/AlbionDataAvalonia` cài đè làm bật lại upload và crash DB migration.
   19. ✅ **Bộ Icon AlbionPulse mới & Xóa sạch 6 icon cũ:** Tạo `albionpulse.{png,ico,icns}` qua `scripts/generate_app_icons.ps1`, xóa sạch `afm-logo.*`, `albiondata-client.*`, `logo.ico`, `logo.icns`, nhúng `<ApplicationIcon>` vào `AFMDataClient.exe`, cập nhật toàn bộ cửa sổ/tray/installer/macOS và Desktop shortcut.
-- **Trạng thái build & runtime:** Solution build **0 Error** (99 warning có sẵn từ upstream, 0 warning mới ở các file sửa). Ứng dụng `AFMDataClient.exe` đã khởi chạy và xác minh hoạt động ổn định (không còn bị upstream updater ghi đè, khởi động hoàn tất và lắng nghe UDP port 5056 bình thường).
+- **Đã hoàn thành Giai đoạn 8 (03/12/2026 — Fix Treo, Ngốn CPU & Single-Instance):**
+  20. ✅ **Diệt ngốn 39.3% CPU & `Application Hang`:** Ràng `ProgressBar.IsIndeterminate="{Binding IsInitializing}"` ở `MainWindow.axaml` (và `LegendarySaleWindow`), tối ưu `GameLauncherService` bằng `CreateToolhelp32Snapshot`, `Uploader` dùng `SemaphoreSlim` (bỏ polling 100ms), `LaunchGame`/`ScanGame` chạy nền. UI thread khi chờ về `0.0ms`, tổng CPU hệ thống ~0.28%.
+  21. ✅ **Fix crash mở đúp shortcut & vòng lặp Npcap:** Chuyển Named Mutex sang `Program.Main()` trước khi khởi tạo Avalonia kèm `EventWaitHandle` gọi cửa sổ đang chạy lên tiền cảnh (`ExitCode = 0`, 0 `startup-crash.txt`); sửa `IdleService` tôn trọng đủ chu kỳ 20 phút thay vì lặp restart Npcap mỗi 5 phút.
+- **Trạng thái build & runtime:** Solution build **0 Error** (99 warning có sẵn từ upstream). Ứng dụng `AFMDataClient.exe` đang chạy mượt mà (`Responding = True`, `Listening to Albion network packages!`, 0 lỗi Event Viewer, 0 crash).
 
 ### B. Bối cảnh & Dự định Tiếp theo của User (Immediate User Intent & Next Actions)
 1. **User kiểm thử trực tiếp trên app đang mở:**

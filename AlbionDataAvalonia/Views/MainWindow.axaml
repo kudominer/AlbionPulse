@@ -60,7 +60,7 @@
 						   FontSize="18"
 						   FontWeight="DemiBold"
 						   Text="Starting AlbionPulse…" />
-				<ProgressBar Height="6" IsIndeterminate="True" />
+				<ProgressBar Height="6" IsIndeterminate="{Binding IsInitializing}" />
 			</StackPanel>
 		</Border>
 

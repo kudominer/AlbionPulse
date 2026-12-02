@@ -13,6 +13,11 @@ class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (!App.TryAcquireSingleInstance())
+        {
+            return;
+        }
+
         try
         {
             BuildAvaloniaApp()
@@ -26,6 +31,7 @@ class Program
         finally
         {
             Log.CloseAndFlush();
+            App.ReleaseSingleInstance();
         }
     }
 

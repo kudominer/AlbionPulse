@@ -218,6 +218,7 @@ public partial class LegendarySaleWindow : Window
     {
         isPosting = posting;
         PostingProgressBar.IsVisible = posting;
+        PostingProgressBar.IsIndeterminate = posting;
         SubmitButton.Content = posting ? GetPostingLabel() : submitButtonText;
         SubmitButton.IsEnabled = !posting;
         CancelButton.IsEnabled = !posting;

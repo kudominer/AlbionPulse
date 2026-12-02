@@ -39,6 +39,8 @@ public partial class App : Application
 {
     private System.Timers.Timer? _updateTimer;
     private DatabaseBackupService? _databaseBackupService;
+    private CancellationTokenSource? _appShutdownCts;
+    private EventWaitHandle? _showWindowSignal;
     private readonly HashSet<string> _shownManualUpdateDialogs = new();
     private readonly object _shownManualUpdateDialogsLock = new();
     private bool _showMainWindowWhenReady;
@@ -47,15 +49,6 @@ public partial class App : Application
 
     public override void Initialize()
     {
-        try
-        {
-            CheckAppAlreadyRunning();
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Failed to check whether app is already running.");
-        }
-
         AvaloniaXamlLoader.Load(this);
     }
 
@@ -163,11 +156,17 @@ public partial class App : Application
         vm = services.GetRequiredService<MainViewModel>();
         DataContext = vm;
 
+        _appShutdownCts = new CancellationTokenSource();
+        StartSingleInstanceActivationListener(_appShutdownCts.Token);
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             desktop.Exit += (_, _) =>
             {
+                try { _appShutdownCts?.Cancel(); } catch { }
+                _appShutdownCts?.Dispose();
+                _showWindowSignal?.Dispose();
                 _updateTimer?.Dispose();
                 flipProfitVm.Dispose();
                 gameLauncher.Dispose();
@@ -284,8 +283,8 @@ public partial class App : Application
             await gatheringTracker.InitializeSessionRecoveryAsync();
 
             //UPLOADER
-            var uploaderCancellationToken = new CancellationTokenSource();
-            _ = uploader.ProcessItemsAsync(uploaderCancellationToken.Token).ContinueWith(t =>
+            var shutdownToken = _appShutdownCts?.Token ?? CancellationToken.None;
+            _ = uploader.ProcessItemsAsync(shutdownToken).ContinueWith(t =>
             {
                 if (t.IsFaulted)
                 {
@@ -294,7 +293,7 @@ public partial class App : Application
             });
 
             //IDLE SERVICE
-            _ = idleService.ExecuteAsync().ContinueWith(t =>
+            _ = idleService.ExecuteAsync(shutdownToken).ContinueWith(t =>
             {
                 if (t.IsFaulted)
                 {
@@ -457,15 +456,118 @@ public partial class App : Application
         vm.ShowMainWindow();
     }
 
+    private const string SingleInstanceMutexName = "AlbionPulse";
+    private const string ShowWindowSignalName = "AlbionPulse_ShowWindowSignal";
     private static Mutex? _mutex;
 
-    private void CheckAppAlreadyRunning()
+    /// <summary>
+    /// Acquires the single-instance mutex BEFORE Avalonia starts.
+    /// If another instance is already running, signals it to bring its window to front and returns false.
+    /// </summary>
+    public static bool TryAcquireSingleInstance()
     {
-        _mutex = new Mutex(true, "AlbionPulse", out bool isNew);
-
-        if (!isNew)
+        try
         {
-            ShutdownApplication();
+            var mutex = new Mutex(true, SingleInstanceMutexName, out bool isNew);
+            if (!isNew)
+            {
+                mutex.Dispose();
+                TrySignalExistingInstanceToShowWindow();
+                return false;
+            }
+
+            _mutex = mutex;
+            return true;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    public static void ReleaseSingleInstance()
+    {
+        var mutex = Interlocked.Exchange(ref _mutex, null);
+        if (mutex == null)
+        {
+            return;
+        }
+
+        try { mutex.ReleaseMutex(); } catch { }
+        mutex.Dispose();
+    }
+
+    private static void TrySignalExistingInstanceToShowWindow()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        try
+        {
+            if (EventWaitHandle.TryOpenExisting(ShowWindowSignalName, out var signal))
+            {
+                using (signal)
+                {
+                    signal.Set();
+                }
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private void StartSingleInstanceActivationListener(CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        try
+        {
+            var signal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowWindowSignalName);
+            _showWindowSignal = signal;
+
+            var thread = new Thread(() =>
+            {
+                var handles = new WaitHandle[] { signal, cancellationToken.WaitHandle };
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    try
+                    {
+                        var triggered = WaitHandle.WaitAny(handles);
+                        if (triggered == 0 && !cancellationToken.IsCancellationRequested)
+                        {
+                            Dispatcher.UIThread.Post(() => vm?.ShowMainWindow());
+                        }
+                        else
+                        {
+                            break;
+                        }
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Verbose(ex, "Single-instance activation listener error.");
+                        break;
+                    }
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "AlbionPulse-SingleInstanceListener"
+            };
+            thread.Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to start single-instance activation listener.");
         }
     }
 }

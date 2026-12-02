@@ -824,65 +824,77 @@ public partial class MainViewModel : ViewModelBase
         Log.Verbose("Showing MainWindow");
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            if (desktop.MainWindow != null)
+            if (desktop.MainWindow == null)
+            {
+                desktop.MainWindow = new MainWindow(_settingsManager);
+                desktop.MainWindow.DataContext = this;
+            }
+
+            if (!desktop.MainWindow.IsVisible)
+            {
+                desktop.MainWindow.Show();
+            }
+
+            if (desktop.MainWindow.WindowState == WindowState.Minimized)
             {
                 desktop.MainWindow.WindowState = WindowState.Normal;
-                desktop.MainWindow.IsVisible = true;
-                desktop.MainWindow.Activate();
             }
-            else
-            {
-                if (desktop.MainWindow == null)
-                {
-                    desktop.MainWindow = new MainWindow(_settingsManager);
-                    desktop.MainWindow.DataContext = this;
-                }
-                desktop.MainWindow.Show();
-                desktop.MainWindow.Activate();
-            }
-        }
-    }
 
-    
-    [RelayCommand]
-    private void LaunchGame()
-    {
-        if (_gameLauncherService != null)
-        {
-            IsSearchingGame = true;
-            _gameLauncherService.LaunchGame(out var msg);
-            LauncherMessage = msg;
-            HasLauncherMessage = !string.IsNullOrWhiteSpace(msg);
-            IsGameRunning = _gameLauncherService.IsGameRunning;
-            if (IsGameRunning)
-            {
-                IsSearchingGame = false;
-            }
+            desktop.MainWindow.Activate();
         }
     }
 
     [RelayCommand]
-    private void ScanGame()
+    private async Task LaunchGame()
     {
-        if (_gameLauncherService != null)
+        if (_gameLauncherService == null)
         {
-            IsSearchingGame = true;
-            var running = _gameLauncherService.CheckIsGameRunning();
-            IsGameRunning = running;
-            if (!running)
-            {
-                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                timer.Tick += (s, e) =>
-                {
-                    timer.Stop();
-                    if (!IsGameRunning)
-                    {
-                        IsSearchingGame = false;
-                    }
-                };
-                timer.Start();
-            }
+            return;
         }
+
+        IsSearchingGame = true;
+        var (launched, msg) = await Task.Run(() =>
+        {
+            var ok = _gameLauncherService.LaunchGame(out var message);
+            return (ok, message);
+        });
+
+        LauncherMessage = msg;
+        HasLauncherMessage = !string.IsNullOrWhiteSpace(msg);
+        IsGameRunning = _gameLauncherService.IsGameRunning;
+
+        if (!launched || IsGameRunning)
+        {
+            IsSearchingGame = false;
+            return;
+        }
+
+        // Clear searching state if game process watcher hasn't detected the game within 5 seconds
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        IsGameRunning = _gameLauncherService.IsGameRunning;
+        IsSearchingGame = false;
+    }
+
+    [RelayCommand]
+    private async Task ScanGame()
+    {
+        if (_gameLauncherService == null)
+        {
+            return;
+        }
+
+        IsSearchingGame = true;
+        var running = await Task.Run(() => _gameLauncherService.CheckIsGameRunning());
+        IsGameRunning = running;
+        OnPropertyChanged(nameof(GameRunningStatusText));
+        OnPropertyChanged(nameof(GameStatusBrush));
+
+        if (!running)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        }
+
+        IsSearchingGame = false;
     }
 
     [RelayCommand]

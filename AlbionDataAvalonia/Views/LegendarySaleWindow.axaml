@@ -219,7 +219,7 @@
                            Foreground="IndianRed"
                            TextWrapping="Wrap" />
                 <ProgressBar x:Name="PostingProgressBar"
-                             IsIndeterminate="True"
+                             IsIndeterminate="False"
                              IsVisible="False" />
             </StackPanel>
         </ScrollViewer>

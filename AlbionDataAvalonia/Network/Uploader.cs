@@ -21,6 +21,7 @@ public class Uploader : IDisposable
 {
     private readonly ConcurrentQueue<Upload> uploadQueue = new();
     private readonly ConcurrentBag<Task> runningTasks = new();
+    private readonly SemaphoreSlim queueSignal = new(0);
 
     private PlayerState _playerState;
     private ConnectionService _connectionService;
@@ -116,6 +117,7 @@ public class Uploader : IDisposable
     public void EnqueueUpload(Upload upload)
     {
         uploadQueue.Enqueue(upload);
+        queueSignal.Release();
         OnChange?.Invoke();
     }
 
@@ -129,6 +131,15 @@ public class Uploader : IDisposable
     {
         while (!cancellationToken.IsCancellationRequested)
         {
+            try
+            {
+                await queueSignal.WaitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
             while (runningTasks.Count < _settingsManager.UserSettings.DesiredThreadCount && uploadQueue.TryDequeue(out var upload))
             {
                 OnChange?.Invoke();
@@ -161,8 +172,6 @@ public class Uploader : IDisposable
                     _ = uploadTask.ContinueWith(t => RemoveCompletedTask(t), TaskScheduler.Default);
                 }
             }
-
-            await Task.Delay(100, cancellationToken);
         }
     }
 

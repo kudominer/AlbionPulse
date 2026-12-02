@@ -102,9 +102,9 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
 - Đảm bảo người dùng không bao giờ bị quên bật app khi chơi game, hỗ trợ mở game 1-chạm đồng bộ và tự động điều tiết tài nguyên máy tính.
 
 ### Các thành phần chính
-1. **Game Process Watcher (Bộ giám sát tiến trình — Chuẩn Compliance & Không rò rỉ handle):**
-   - Định kỳ mỗi 3 giây kiểm tra trên background timer (`System.Threading.Timer`, có cờ chống chồng lệnh) sự xuất hiện của tiến trình `Albion-Online`, `Albion-Online_BE`, hoặc `AlbionLauncher`, luôn `Dispose()` mọi đối tượng `Process`.
-   - **Tuyệt đối không mở handle / đọc `MainModule`** của tiến trình game (loại bỏ rủi ro với BattlEye); chỉ dò đường dẫn cài đặt qua Registry Steam / thư mục mặc định / đường dẫn người dùng cấu hình.
+1. **Game Process Watcher (Bộ giám sát tiến trình — Chuẩn Compliance & ~0% CPU):**
+   - Định kỳ mỗi 3 giây kiểm tra trên background timer (`System.Threading.Timer`, có cờ chống chồng lệnh) bằng `CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)` trên Windows (1 lượt quét duy nhất, không cấp phát `Process` và **tuyệt đối không mở handle / đọc `MainModule`** của `Albion-Online` / `Albion-Online_BE` — loại bỏ hoàn toàn rủi ro với BattlEye).
+   - **Single-Instance & Gọi lại cửa sổ:** Named Mutex (`AlbionPulse`) được kiểm tra ngay tại `Program.Main()` trước khi khởi tạo Avalonia. Khi mở đúp shortcut `AlbionPulse & Game` lúc app đã chạy, tiến trình phụ gửi tín hiệu qua `EventWaitHandle` (`AlbionPulse_ShowWindowSignal`) để gọi cửa sổ chính lên tiền cảnh rồi thoát sạch (`ExitCode = 0`), không gây crash `Dispatcher shut down`.
    - Khi phát hiện game bật: Tự động đánh thức Packet Sniffer, làm mới trạng thái Dashboard và gửi thông báo kết nối.
    - Khi game tắt: Tự động đưa Sniffer vào chế độ Idle (ngủ tiết kiệm CPU/RAM).
 2. **One-Click Game Launcher (Khởi chạy 1-chạm):**
