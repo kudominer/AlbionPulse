@@ -155,7 +155,6 @@
 								Cursor="Hand"
 								IsEnabled="{Binding !IsGameRunning}">
 							<StackPanel Orientation="Horizontal" Spacing="6">
-								<TextBlock Text="🚀" VerticalAlignment="Center" />
 								<TextBlock Text="{DynamicResource Launcher_PlayGame}" VerticalAlignment="Center" />
 							</StackPanel>
 						</Button>

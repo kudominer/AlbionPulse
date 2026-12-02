@@ -152,6 +152,9 @@
     <x:String x:Key="Flip_BestNetProfit">Best Net Profit</x:String>
     <x:String x:Key="Flip_SortBy">Sort By</x:String>
     <x:String x:Key="Flip_ScannerRefresh">Refresh</x:String>
+    <x:String x:Key="Flip_PremiumTaxToggle">Premium Tax (6.5%)</x:String>
+    <x:String x:Key="Flip_OnlyProfitableToggle">Profitable Only</x:String>
+    <x:String x:Key="Flip_FreshnessCol">Age</x:String>
     <x:String x:Key="Flip_NoDataScanner">No arbitrage opportunities for the selected market pair. Hit Refresh or wait for new market data!</x:String>
 
     <!-- Empty States -->

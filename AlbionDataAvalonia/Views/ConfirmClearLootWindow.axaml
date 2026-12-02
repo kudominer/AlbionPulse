@@ -10,7 +10,7 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         Title="Clear loot log?"
-        Icon="/Assets/logo.ico">
+        Icon="/Assets/albionpulse.ico">
 
     <StackPanel Margin="20" Spacing="14">
         <TextBlock Text="Clear loot log?"

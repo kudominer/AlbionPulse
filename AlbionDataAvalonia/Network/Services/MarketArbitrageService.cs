@@ -27,8 +27,11 @@ public class MarketArbitrageService
     private readonly TradeService _tradeService;
     private readonly ItemsIdsService _itemsIdsService;
 
-    /// <summary>Default sell market fee/tax (6.5%) applied on the sell price, mirroring FlipAnalyzerService's 0.065 premium.</summary>
-    private const double SellFeeRate = 0.065;
+    /// <summary>Premium sell market fee/tax (4% tax + 2.5% setup = 6.5%).</summary>
+    public const double SellFeeRatePremium = 0.065;
+
+    /// <summary>Non-Premium sell market fee/tax (8% tax + 2.5% setup = 10.5%).</summary>
+    public const double SellFeeRateNonPremium = 0.105;
 
     // MarketOrder.UnitPriceSilver is stored in the game's native unit (= silver * 10,000),
     // exactly as captured from the photon packets. All prices must be divided by this factor to
@@ -43,20 +46,30 @@ public class MarketArbitrageService
 
     /// <summary>
     /// Computes cross-market scanner results from the in-memory snapshot.
-    /// Shows ALL items that have been scanned — items with both a buy-side offer
-    /// and a sell-side request display calculated profit; items at only one market
-    /// still appear with the available price (the other side shows 0).
+    /// Supports Premium/Non-Premium tax rates, TTL expiration, server filtering,
+    /// text search, and optional profitable-only filtering.
     /// </summary>
-    /// <param name="buyMarketLocationId">Market location id where we buy (cheapest sell/offer order).</param>
-    /// <param name="sellMarketLocationId">Market location id where we sell (highest buy/request order).</param>
-    public IReadOnlyList<ArbitrageOpportunity> Compute(int buyMarketLocationId = 3005, int sellMarketLocationId = 3003)
+    public IReadOnlyList<ArbitrageOpportunity> Compute(
+        int buyMarketLocationId = 3005,
+        int sellMarketLocationId = 3003,
+        bool usePremiumTax = true,
+        int? serverId = null,
+        TimeSpan? maxAge = null,
+        string? searchText = null,
+        bool onlyProfitable = false,
+        bool sortByRoi = false)
     {
-        var snapshot = _tradeService.GetMarketOrdersSnapshot();
+        var effectiveTtl = maxAge ?? TradeService.DefaultMarketOrderTtl;
+        var snapshot = _tradeService.GetMarketOrdersSnapshot(effectiveTtl, serverId);
         if (snapshot.Count == 0)
         {
             Log.Debug("Market arbitrage: snapshot empty (buy {BuyId}, sell {SellId})", buyMarketLocationId, sellMarketLocationId);
             return Array.Empty<ArbitrageOpportunity>();
         }
+
+        var sellFeeRate = usePremiumTax ? SellFeeRatePremium : SellFeeRateNonPremium;
+        var normalizedSearch = string.IsNullOrWhiteSpace(searchText) ? null : searchText.Trim();
+        var nowUtc = DateTime.UtcNow;
 
         var buyMarketName = GetMarketName(buyMarketLocationId);
         var sellMarketName = GetMarketName(sellMarketLocationId);
@@ -83,6 +96,8 @@ public class MarketArbitrageService
             ulong? sellUnitRawPrice = null;
             uint? offerAmount = null;
             uint? requestAmount = null;
+            DateTime buyCapturedUtc = DateTime.MinValue;
+            DateTime sellCapturedUtc = DateTime.MinValue;
 
             foreach (var order in group)
             {
@@ -91,13 +106,12 @@ public class MarketArbitrageService
                 if (order.AuctionType == AuctionType.offer && marketId == buyMarketLocationId)
                 {
                     offersAtBuyMarket++;
-                    // Compare on the raw packet value (a constant divisor doesn't change the order),
-                    // but store the silver value (divide by 10,000) for display and math.
                     if (buyUnitPrice == null || order.UnitPriceSilver < buyUnitRawPrice)
                     {
                         buyUnitRawPrice = order.UnitPriceSilver;
                         buyUnitPrice = order.UnitPriceSilver / SilverUnitDivisor;
                         offerAmount = order.Amount;
+                        buyCapturedUtc = order.CapturedAtUtc;
                     }
                 }
                 else if (order.AuctionType == AuctionType.request && marketId == sellMarketLocationId)
@@ -108,6 +122,7 @@ public class MarketArbitrageService
                         sellUnitRawPrice = order.UnitPriceSilver;
                         sellUnitPrice = order.UnitPriceSilver / SilverUnitDivisor;
                         requestAmount = order.Amount;
+                        sellCapturedUtc = order.CapturedAtUtc;
                     }
                 }
             }
@@ -120,36 +135,47 @@ public class MarketArbitrageService
 
             ulong buyPrice = buyUnitPrice ?? 0;
             ulong sellPrice = sellUnitPrice ?? 0;
+            bool hasBoth = buyPrice > 0 && sellPrice > 0;
 
-            // Calculate profit only when both sides exist
             long netProfit;
             double roiPercent;
-            if (buyPrice > 0 && sellPrice > 0)
+            if (hasBoth)
             {
-                // Net profit = sell price after 6.5% fee − buy price
-                // i.e. what you actually receive when selling minus what you paid to buy
-                netProfit = (long)(sellPrice * (1.0 - SellFeeRate)) - (long)buyPrice;
+                // Net profit = sell price after market fee − buy price
+                netProfit = (long)(sellPrice * (1.0 - sellFeeRate)) - (long)buyPrice;
                 roiPercent = (double)netProfit / buyPrice * 100.0;
+                itemsBothMarkets++;
             }
             else
             {
                 netProfit = 0;
                 roiPercent = 0;
+                itemsOneMarket++;
             }
 
-            if (buyPrice > 0 && sellPrice > 0)
+            if (onlyProfitable && (!hasBoth || netProfit <= 0))
             {
-                itemsBothMarkets++;
+                continue;
             }
-            else
+
+            var itemName = _itemsIdsService.GetUsNameByUniqueName(group.Key.ItemTypeId);
+            if (normalizedSearch != null
+                && !itemName.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase)
+                && !group.Key.ItemTypeId.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase))
             {
-                itemsOneMarket++;
+                continue;
+            }
+
+            var lastUpdatedUtc = buyCapturedUtc >= sellCapturedUtc ? buyCapturedUtc : sellCapturedUtc;
+            if (lastUpdatedUtc == DateTime.MinValue)
+            {
+                lastUpdatedUtc = nowUtc;
             }
 
             results.Add(new ArbitrageOpportunity
             {
                 ItemId = group.Key.ItemTypeId,
-                ItemName = _itemsIdsService.GetUsNameByUniqueName(group.Key.ItemTypeId),
+                ItemName = itemName,
                 QualityLevel = group.Key.QualityLevel,
                 EnchantmentLevel = group.Key.EnchantmentLevel,
                 Amount = requestAmount ?? offerAmount ?? 0,
@@ -160,21 +186,47 @@ public class MarketArbitrageService
                 BuyUnitSilver = buyPrice,
                 SellUnitSilver = sellPrice,
                 NetProfitSilver = netProfit,
-                RoiPercent = roiPercent
+                RoiPercent = roiPercent,
+                LastUpdatedUtc = lastUpdatedUtc,
+                FreshnessText = FormatFreshness(nowUtc, lastUpdatedUtc)
             });
         }
 
         Log.Debug("Market arbitrage: computed {Count} items (buy {BuyId} {BuyName}, sell {SellId} {SellName}; " +
-            "snapshot {SnapshotCount}, offers@buy {OffersAtBuy}, requests@sell {RequestsAtSell}, both={Both}, one={One})",
+            "premium={Premium}, snapshot {SnapshotCount}, offers@buy {OffersAtBuy}, requests@sell {RequestsAtSell}, both={Both}, one={One})",
             results.Count, buyMarketLocationId, buyMarketName, sellMarketLocationId, sellMarketName,
-            snapshot.Count, offersAtBuyMarket, requestsAtSellMarket, itemsBothMarkets, itemsOneMarket);
+            usePremiumTax, snapshot.Count, offersAtBuyMarket, requestsAtSellMarket, itemsBothMarkets, itemsOneMarket);
 
-        // Sort: profitable first (descending), then items with both sides, then one-side items
-        return results
-            .OrderByDescending(o => o.NetProfitSilver)
-            .ThenByDescending(o => o.BuyUnitSilver > 0 && o.SellUnitSilver > 0 ? 1 : 0)
+        // Always rank items with BOTH buy & sell prices ahead of one-side items,
+        // then sort by ROI % or NetProfit descending.
+        IOrderedEnumerable<ArbitrageOpportunity> ordered = results
+            .OrderByDescending(o => o.HasBothSides);
+
+        ordered = sortByRoi
+            ? ordered.ThenByDescending(o => o.RoiPercent).ThenByDescending(o => o.NetProfitSilver)
+            : ordered.ThenByDescending(o => o.NetProfitSilver).ThenByDescending(o => o.RoiPercent);
+
+        return ordered
             .ThenByDescending(o => o.BuyUnitSilver + o.SellUnitSilver)
             .ToList();
+    }
+
+    private static string FormatFreshness(DateTime nowUtc, DateTime capturedUtc)
+    {
+        var age = nowUtc - capturedUtc;
+        if (age < TimeSpan.FromMinutes(1))
+        {
+            return "<1p";
+        }
+
+        if (age < TimeSpan.FromHours(1))
+        {
+            return $"{(int)age.TotalMinutes}p";
+        }
+
+        var hours = (int)age.TotalHours;
+        var mins = age.Minutes;
+        return mins > 0 ? $"{hours}g{mins}p" : $"{hours}g";
     }
 
     private string GetMarketName(int marketLocationId)

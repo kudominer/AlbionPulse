@@ -1,5 +1,6 @@
-﻿using AlbionDataAvalonia.Locations;
+using AlbionDataAvalonia.Locations;
 using AlbionDataAvalonia.Locations.Models;
+using System;
 using System.Text.Json.Serialization;
 
 namespace AlbionDataAvalonia.Network.Models;
@@ -16,6 +17,8 @@ public class MarketOrder
     public uint Amount { get; set; }
     public AuctionType AuctionType { get; set; }
     public string Expires { get; set; } = string.Empty;
+    public DateTime CapturedAtUtc { get; set; } = DateTime.UtcNow;
+    public int? ServerId { get; set; }
     [JsonIgnore]
     public ulong DistanceFee { get; set; }
     [JsonIgnore]

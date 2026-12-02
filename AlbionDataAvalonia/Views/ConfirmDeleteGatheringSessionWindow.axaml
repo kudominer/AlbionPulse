@@ -10,7 +10,7 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         Title="Delete session from History?"
-        Icon="/Assets/logo.ico">
+        Icon="/Assets/albionpulse.ico">
 
     <StackPanel Margin="20" Spacing="14">
         <TextBlock Text="Delete session from History?"

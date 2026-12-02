@@ -47,7 +47,7 @@
       <PublishFiles Include="$(PublishDir)**"
         Exclude="$(PublishDir)**/*.app;$(PublishDir)**/*.app/**;$(AppBundlePath)**" />
       <InfoPlist Include="Info.plist" />
-      <AppIcon Include="..\AlbionDataAvalonia\Assets\logo.icns" />
+      <AppIcon Include="..\AlbionDataAvalonia\Assets\albionpulse.icns" />
       <CapturePermissionSetupScript Include="setup-capture-permissions.sh" />
       <CapturePermissionUninstallScript Include="uninstall-capture-permissions.sh" />
     </ItemGroup>

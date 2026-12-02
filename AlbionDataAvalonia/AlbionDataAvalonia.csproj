@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>
 		<Version>0.42.0.0</Version>
@@ -85,7 +85,7 @@
 		<ProjectReference Include="..\AlbionDataAvalonia.Shared\AlbionDataAvalonia.Shared.csproj" />
 	</ItemGroup>
 	<ItemGroup>
-		<AvaloniaResource Update="Assets\afm-logo.ico">
+		<AvaloniaResource Update="Assets\albionpulse.ico">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</AvaloniaResource>
 	</ItemGroup>
@@ -95,7 +95,7 @@
 		</AvaloniaXaml>
 	</ItemGroup>
 	<ItemGroup>
-		<None Update="Assets\afm-logo.ico">
+		<None Update="Assets\albionpulse.ico">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
 	</ItemGroup>

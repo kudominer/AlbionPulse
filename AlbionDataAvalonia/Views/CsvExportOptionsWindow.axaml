@@ -10,7 +10,7 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         Title="CSV Export Options"
-        Icon="/Assets/logo.ico">
+        Icon="/Assets/albionpulse.ico">
 
     <Window.Styles>
         <Style Selector="TextBlock.Label">

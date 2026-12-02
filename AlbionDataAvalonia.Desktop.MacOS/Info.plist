@@ -25,7 +25,7 @@
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>CFBundleIconFile</key>
-    <string>logo.icns</string>
+    <string>albionpulse.icns</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

@@ -1,4 +1,4 @@
-﻿#define MyAppId "AFMDataClient"
+#define MyAppId "AFMDataClient"
 #define MyAppName "Albion Free Market Data Client"
 #define MyAppPublisher "JP Code Craft"
 #define MyAppPublisherURL "https://www.albionfreemarket.com"
@@ -7,8 +7,8 @@
 #define MyAppOutputDir "userdocs:Inno Setup Output"
 #define MyAppOutputBaseFilename "AFMDataClientSetup"
 #define MyAppSourceDir "..\\bin\\Release\\net10.0-windows\\win-x64\\publish\\*"
-#define MyAppIconFile "..\\bin\\Release\\net10.0-windows\\win-x64\\publish\\Assets\\afm-logo.ico"
-#define MyAppIconFilePath "Assets\afm-logo.ico"
+#define MyAppIconFile "..\\bin\\Release\\net10.0-windows\\win-x64\\publish\\Assets\\albionpulse.ico"
+#define MyAppIconFilePath "Assets\albionpulse.ico"
 #define WinPCapInstallerFile "..\\bin\\Release\\net10.0-windows\\win-x64\\publish\\ThirdParty\\WinPcap_4_1_3.exe"
 #define WinPCapInstallerFilePath "ThirdParty\WinPcap_4_1_3.exe"
 

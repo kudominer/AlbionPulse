@@ -16,7 +16,7 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         Title="List awakened item for sale"
-        Icon="/Assets/logo.ico">
+        Icon="/Assets/albionpulse.ico">
     <Window.Styles>
         <Style Selector="Border.CardSection">
             <Setter Property="Background" Value="#252525" />

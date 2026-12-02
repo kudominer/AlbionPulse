@@ -42,7 +42,7 @@ public static class ClientUpdater
 
         if (string.IsNullOrWhiteSpace(versionUrl))
         {
-            Log.Error("Version URL is not set.");
+            Log.Information("Auto-updater is disabled (LatestVersionUrl is empty).");
             return ClientUpdateCheckResult.NoUpdate(currentVersion);
         }
 

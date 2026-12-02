@@ -1,4 +1,4 @@
-﻿using AlbionDataAvalonia.Auth.Models;
+using AlbionDataAvalonia.Auth.Models;
 using AlbionDataAvalonia.Auth.Services;
 using AlbionDataAvalonia.Items.Services;
 using AlbionDataAvalonia.Locations;
@@ -550,19 +550,26 @@ public partial class MainViewModel : ViewModelBase
 
     private void OnMarketOrdersChangedForStats()
     {
-        // Browsing the market fast fires this per batch; each refresh scans the full market-order
-        // cache on the UI thread. Debounce the burst into a single refresh so fast scrolling can't
-        // flood the UI thread with snapshot scans.
-        _marketStatsRefreshCts?.Cancel();
-        var cts = _marketStatsRefreshCts = new CancellationTokenSource();
-        Dispatcher.UIThread.Post(async () =>
+        // Browsing the market fast fires this per batch on the network thread.
+        // Debounce on the ThreadPool using Interlocked.Exchange + Dispose so rapid bursts
+        // don't spam Dispatcher.UIThread or leak CancellationTokenSource instances.
+        var nextCts = new CancellationTokenSource();
+        var previousCts = Interlocked.Exchange(ref _marketStatsRefreshCts, nextCts);
+        if (previousCts != null)
+        {
+            try { previousCts.Cancel(); } catch (ObjectDisposedException) { }
+            previousCts.Dispose();
+        }
+
+        var token = nextCts.Token;
+        _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(250, cts.Token);
-                if (!cts.IsCancellationRequested)
+                await Task.Delay(250, token);
+                if (!token.IsCancellationRequested)
                 {
-                    RefreshMarketOrderStats();
+                    Dispatcher.UIThread.Post(RefreshMarketOrderStats);
                 }
             }
             catch (OperationCanceledException)
@@ -574,13 +581,11 @@ public partial class MainViewModel : ViewModelBase
 
     private void RefreshMarketOrderStats()
     {
-        var snapshot = _tradeService.GetMarketOrdersSnapshot();
-        var offers = snapshot.Where(o => o.AuctionType == AuctionType.offer).Count();
-        var requests = snapshot.Where(o => o.AuctionType == AuctionType.request).Count();
+        var (offers, requests, total) = _tradeService.GetMarketOrderStats();
 
         MarketOrderOfferCount = offers;
         MarketOrderRequestCount = requests;
-        MarketOrderTotalCount = snapshot.Count;
+        MarketOrderTotalCount = total;
     }
 
     private void UpdateState(object? sender, PlayerStateEventArgs e)

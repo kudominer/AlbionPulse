@@ -152,6 +152,9 @@
     <x:String x:Key="Flip_BestNetProfit">Lợi nhuận tốt nhất</x:String>
     <x:String x:Key="Flip_SortBy">Sắp xếp</x:String>
     <x:String x:Key="Flip_ScannerRefresh">Làm mới</x:String>
+    <x:String x:Key="Flip_PremiumTaxToggle">Thuế Premium (6.5%)</x:String>
+    <x:String x:Key="Flip_OnlyProfitableToggle">Chỉ hiện có lãi</x:String>
+    <x:String x:Key="Flip_FreshnessCol">Độ mới</x:String>
     <x:String x:Key="Flip_NoDataScanner">Chưa có cơ hội arbitrage cho cặp chợ đang chọn. Hãy nhấn Làm mới hoặc đợi dữ liệu market mới về!</x:String>
 
     <!-- Empty States -->

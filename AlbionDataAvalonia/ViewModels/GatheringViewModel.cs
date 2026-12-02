@@ -814,7 +814,7 @@ public partial class GatheringViewModel : ViewModelBase, IDisposable
     {
         try
         {
-            using var stream = AssetLoader.Open(new Uri("avares://AlbionDataAvalonia/Assets/afm-logo.png"));
+            using var stream = AssetLoader.Open(new Uri("avares://AlbionDataAvalonia/Assets/albionpulse.png"));
             return new Bitmap(stream);
         }
         catch

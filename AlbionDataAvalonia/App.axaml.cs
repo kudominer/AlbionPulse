@@ -1,4 +1,4 @@
-﻿using AlbionDataAvalonia.Auth.Services;
+using AlbionDataAvalonia.Auth.Services;
 using AlbionDataAvalonia.Combat;
 using AlbionDataAvalonia.DB;
 using AlbionDataAvalonia.Gathering;
@@ -149,6 +149,8 @@ public partial class App : Application
         var idleService = services.GetRequiredService<IdleService>();
         var authService = services.GetRequiredService<AuthService>();
         var gatheringTracker = services.GetRequiredService<GatheringTrackerService>();
+        var tradeService = services.GetRequiredService<TradeService>();
+        var flipProfitVm = services.GetRequiredService<FlipProfitViewModel>();
 
         //CONFIGURE AUTHENTICATED BACKENDS BEFORE VIEWMODELS SUBSCRIBE TO LOGIN CHANGES
         var gameLauncher = services.GetRequiredService<AlbionDataAvalonia.Launcher.GameLauncherService>();
@@ -164,7 +166,14 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            desktop.Exit += (_, _) => _databaseBackupService?.Dispose();
+            desktop.Exit += (_, _) =>
+            {
+                _updateTimer?.Dispose();
+                flipProfitVm.Dispose();
+                gameLauncher.Dispose();
+                tradeService.Dispose();
+                _databaseBackupService?.Dispose();
+            };
 
             if (desktop.MainWindow == null)
             {
@@ -221,41 +230,44 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
         Log.Information("Startup shell created in {ElapsedMilliseconds} ms", startupStopwatch.ElapsedMilliseconds);
 
-        //UPDATER
-        _updateTimer = new System.Timers.Timer
+        //UPDATER (only enabled when a fork-specific LatestVersionUrl is configured; disabled for upstream AFM)
+        if (!string.IsNullOrWhiteSpace(settings.AppSettings.LatestVersionUrl))
         {
-            AutoReset = true,
-            Interval = TimeSpan.FromMinutes(settings.AppSettings.FirstUpdateCheckDelayMins).TotalMilliseconds, // Delay for the first run
-            Enabled = true
-        };
-        _updateTimer.Elapsed += async (sender, e) =>
-        {
-            // Change the interval to one hour after the first run
-            _updateTimer.Interval = TimeSpan.FromHours(settings.AppSettings.UpdateCheckIntervalHours).TotalMilliseconds;
-
-            var updateResult = await ClientUpdater.CheckForUpdatesAsync(
-                settings.AppSettings.LatestVersionUrl,
-                settings.AppSettings.LatesVersionDownloadUrl,
-                settings.AppSettings.FileNameFormat,
-                settings.UserSettings.JoinBetaProgram);
-
-            if (!updateResult.UpdateAvailable || updateResult.Update == null)
+            _updateTimer = new System.Timers.Timer
             {
-                return;
-            }
-
-            if (OperatingSystem.IsWindows())
+                AutoReset = true,
+                Interval = TimeSpan.FromMinutes(settings.AppSettings.FirstUpdateCheckDelayMins).TotalMilliseconds, // Delay for the first run
+                Enabled = true
+            };
+            _updateTimer.Elapsed += async (sender, e) =>
             {
-                await ClientUpdater.InstallUpdateAsync(updateResult.Update);
-                return;
-            }
+                // Change the interval to one hour after the first run
+                _updateTimer.Interval = TimeSpan.FromHours(settings.AppSettings.UpdateCheckIntervalHours).TotalMilliseconds;
 
-            if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
-            {
-                await ShowManualUpdateDialogOnceAsync(updateResult.Update);
-            }
-        };
-        _updateTimer.Start();
+                var updateResult = await ClientUpdater.CheckForUpdatesAsync(
+                    settings.AppSettings.LatestVersionUrl,
+                    settings.AppSettings.LatesVersionDownloadUrl,
+                    settings.AppSettings.FileNameFormat,
+                    settings.UserSettings.JoinBetaProgram);
+
+                if (!updateResult.UpdateAvailable || updateResult.Update == null)
+                {
+                    return;
+                }
+
+                if (OperatingSystem.IsWindows())
+                {
+                    await ClientUpdater.InstallUpdateAsync(updateResult.Update);
+                    return;
+                }
+
+                if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
+                {
+                    await ShowManualUpdateDialogOnceAsync(updateResult.Update);
+                }
+            };
+            _updateTimer.Start();
+        }
 
         try
         {
@@ -265,7 +277,8 @@ public partial class App : Application
                 Task.Run(mobsService.InitializeAsync),
                 Task.Run(itemsIdsService.InitializeAsync),
                 Task.Run(achievementsService.InitializeAsync),
-                Task.Run(AlbionLocations.InitializeAsync));
+                Task.Run(AlbionLocations.InitializeAsync),
+                tradeService.LoadMarketOrdersCacheAsync());
 
             //RESTORE GATHERING SESSION BEFORE PACKETS ARRIVE
             await gatheringTracker.InitializeSessionRecoveryAsync();

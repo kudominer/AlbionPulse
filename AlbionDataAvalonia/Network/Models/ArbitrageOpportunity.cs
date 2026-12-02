@@ -1,9 +1,11 @@
+using System;
+
 namespace AlbionDataAvalonia.Network.Models;
 
 /// <summary>
 /// A cross-market arbitrage opportunity: buy the same item cheaply at one market
-/// (Buy location) and sell it at a higher price at another market (Sell location),
-/// after accounting for the sell market fee/tax.
+/// (Buy location, cheapest offer) and sell it at a higher price at another market
+/// (Sell location, highest request), after accounting for the sell market fee/tax.
 ///
 /// This is purely derived from passively-captured market order data (sniffer).
 /// No uploads, no writes to any server.
@@ -20,15 +22,15 @@ public class ArbitrageOpportunity
 
     public byte EnchantmentLevel { get; set; }
 
-    /// <summary>Amount available at the buy (request) order.</summary>
+    /// <summary>Amount available at the sell-market request (or buy-market offer if only one side is present).</summary>
     public uint Amount { get; set; }
 
-    /// <summary>Market location id where we buy (the request / buy market).</summary>
+    /// <summary>Market location id where we buy (cheapest offer).</summary>
     public string BuyLocationId { get; set; } = string.Empty;
 
     public string BuyLocationName { get; set; } = string.Empty;
 
-    /// <summary>Market location id where we sell (the offer / sell market).</summary>
+    /// <summary>Market location id where we sell (highest request).</summary>
     public string SellLocationId { get; set; } = string.Empty;
 
     public string SellLocationName { get; set; } = string.Empty;
@@ -42,6 +44,18 @@ public class ArbitrageOpportunity
     /// <summary>Net profit in silver per unit, after sell market fee/tax.</summary>
     public long NetProfitSilver { get; set; }
 
-    /// <summary>Return on investment in percent, relative to the sell price.</summary>
+    /// <summary>Return on investment in percent, relative to the buy price.</summary>
     public double RoiPercent { get; set; }
+
+    /// <summary>Most recent capture timestamp (UTC) among the matched orders.</summary>
+    public DateTime LastUpdatedUtc { get; set; }
+
+    /// <summary>Compact human-readable freshness label (e.g. "&lt;1p", "5p").</summary>
+    public string FreshnessText { get; set; } = string.Empty;
+
+    /// <summary>True when both buy-market offer and sell-market request are available.</summary>
+    public bool HasBothSides => BuyUnitSilver > 0 && SellUnitSilver > 0;
+
+    /// <summary>True when both sides are present and net profit is strictly positive.</summary>
+    public bool IsProfitable => HasBothSides && NetProfitSilver > 0;
 }

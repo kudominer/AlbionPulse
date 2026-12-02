@@ -1,8 +1,8 @@
 using AlbionDataAvalonia.Locations;
-using AlbionDataAvalonia.Locations.Models;
 using AlbionDataAvalonia.Network.Models;
 using AlbionDataAvalonia.Network.Services;
 using AlbionDataAvalonia.Settings;
+using AlbionDataAvalonia.State;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,18 +15,25 @@ using System.Threading.Tasks;
 
 namespace AlbionDataAvalonia.ViewModels;
 
-public partial class FlipProfitViewModel : ViewModelBase
+public partial class FlipProfitViewModel : ViewModelBase, IDisposable
 {
     private readonly FlipAnalyzerService _flipAnalyzerService;
     private readonly SettingsManager _settingsManager;
     private readonly TradeService _tradeService;
     private readonly MarketArbitrageService _marketArbitrageService;
+    private readonly PlayerState _playerState;
 
-    // Debounce window for the scanner refresh: collapse bursts of market-order batches into a
-    // single Compute() on the UI thread so fast market scrolling can't freeze the UI.
-    private static readonly int ScannerRefreshDebounceMs = 250;
+    // Debounce window for scanner & search updates: runs delay on background thread so
+    // burst packet traffic never floods Dispatcher.UIThread or blocks the UI thread.
+    private const int ScannerRefreshDebounceMs = 250;
+    private const int SearchDebounceMs = 150;
     private CancellationTokenSource? _scannerRefreshCts;
+    private CancellationTokenSource? _searchDebounceCts;
+    private volatile bool _isScannerTabActive;
+    private volatile bool _scannerDirty = true;
+    private bool _isScannerLoading;
     private bool _scannerRefreshPending;
+    private bool _disposed;
 
     [ObservableProperty]
     private ObservableCollection<ClosedFlip> closedFlips = [];
@@ -46,6 +53,7 @@ public partial class FlipProfitViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(HasOpenFlips));
     }
+
     [ObservableProperty]
     private FlipSummary summary = new();
 
@@ -97,15 +105,60 @@ public partial class FlipProfitViewModel : ViewModelBase
     [ObservableProperty]
     private string selectedSortMode = "Lợi nhuận";
 
+    [ObservableProperty]
+    private bool usePremiumTax = true;
+
+    [ObservableProperty]
+    private bool onlyProfitableScanner;
+
     public bool HasScannerData => Opportunities.Count > 0;
 
     public bool IsOpenTabSelected => !IsClosedTabSelected && !IsScannerTabSelected;
 
     public int TotalOpportunities => Opportunities.Count;
 
-    public long BestNetProfitSilver => Opportunities.Count > 0 ? Opportunities.Max(o => o.NetProfitSilver) : 0;
+    public long BestNetProfitSilver
+    {
+        get
+        {
+            long? best = null;
+            foreach (var item in Opportunities)
+            {
+                if (!item.HasBothSides)
+                {
+                    continue;
+                }
 
-    public double AvgRoiPercent => Opportunities.Count > 0 ? Opportunities.Average(o => o.RoiPercent) : 0;
+                if (!best.HasValue || item.NetProfitSilver > best.Value)
+                {
+                    best = item.NetProfitSilver;
+                }
+            }
+
+            return best ?? 0;
+        }
+    }
+
+    public double AvgRoiPercent
+    {
+        get
+        {
+            double sum = 0;
+            int count = 0;
+            foreach (var item in Opportunities)
+            {
+                if (!item.HasBothSides)
+                {
+                    continue;
+                }
+
+                sum += item.RoiPercent;
+                count++;
+            }
+
+            return count > 0 ? sum / count : 0;
+        }
+    }
 
     partial void OnOpportunitiesChanged(ObservableCollection<ArbitrageOpportunity> value)
     {
@@ -117,7 +170,12 @@ public partial class FlipProfitViewModel : ViewModelBase
 
     partial void OnIsScannerTabSelectedChanged(bool value)
     {
+        _isScannerTabActive = value;
         OnPropertyChanged(nameof(IsOpenTabSelected));
+        if (value && (_scannerDirty || Opportunities.Count == 0))
+        {
+            _ = LoadScannerAsync();
+        }
     }
 
     partial void OnIsClosedTabSelectedChanged(bool value)
@@ -129,14 +187,19 @@ public partial class FlipProfitViewModel : ViewModelBase
         FlipAnalyzerService flipAnalyzerService,
         SettingsManager settingsManager,
         TradeService tradeService,
-        MarketArbitrageService marketArbitrageService)
+        MarketArbitrageService marketArbitrageService,
+        PlayerState playerState)
     {
         _flipAnalyzerService = flipAnalyzerService;
         _settingsManager = settingsManager;
         _tradeService = tradeService;
         _marketArbitrageService = marketArbitrageService;
+        _playerState = playerState;
 
         crossCity = _settingsManager.UserSettings.FlipCrossCity;
+        usePremiumTax = _settingsManager.UserSettings.FlipScannerUsePremiumTax;
+        onlyProfitableScanner = _settingsManager.UserSettings.FlipScannerOnlyProfitable;
+
         // AlbionLocations is filled asynchronously AFTER the shell (and this ViewModel) are
         // constructed, so the market dropdowns are empty on first pass. Subscribe to the
         // LocationsReady event and also self-check immediately in case it already fired.
@@ -148,6 +211,7 @@ public partial class FlipProfitViewModel : ViewModelBase
 
     private void OnLocationsReady()
     {
+        if (_disposed) return;
         Dispatcher.UIThread.Post(InitializeScanner);
     }
 
@@ -157,11 +221,6 @@ public partial class FlipProfitViewModel : ViewModelBase
         if (markets.Count == 0)
         {
             // Locations not loaded yet (race at startup) — keep current selection, retry later.
-            if (BuyLocationOptions.Count > 0 || SellLocationOptions.Count > 0)
-            {
-                // Provider went empty at runtime (e.g. reload) — do not wipe user's selection.
-                return;
-            }
             return;
         }
 
@@ -176,20 +235,33 @@ public partial class FlipProfitViewModel : ViewModelBase
 
     private void OnMarketOrdersChanged()
     {
-        // Debounce: browsing the market fast fires OnMarketOrdersChanged many times in a burst
-        // (one per packet batch captured on the network thread). Posting a heavy Compute() to the
-        // UI thread for every batch saturates the UI thread and makes the app lag then freeze.
-        // Coalesce all events arriving within a short window into a single refresh.
-        _scannerRefreshCts?.Cancel();
-        var cts = _scannerRefreshCts = new CancellationTokenSource();
-        Dispatcher.UIThread.Post(async () =>
+        if (_disposed) return;
+
+        _scannerDirty = true;
+
+        // Avoid waking up the UI or recomputing arbitrage when the Scanner tab is not active.
+        if (!_isScannerTabActive)
+        {
+            return;
+        }
+
+        var nextCts = new CancellationTokenSource();
+        var previousCts = Interlocked.Exchange(ref _scannerRefreshCts, nextCts);
+        if (previousCts != null)
+        {
+            try { previousCts.Cancel(); } catch (ObjectDisposedException) { }
+            previousCts.Dispose();
+        }
+
+        var token = nextCts.Token;
+        _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(ScannerRefreshDebounceMs, cts.Token);
-                if (!cts.IsCancellationRequested)
+                await Task.Delay(ScannerRefreshDebounceMs, token);
+                if (!token.IsCancellationRequested && !_disposed && _isScannerTabActive)
                 {
-                    await LoadScannerAsync();
+                    Dispatcher.UIThread.Post(() => _ = LoadScannerAsync());
                 }
             }
             catch (OperationCanceledException)
@@ -231,6 +303,7 @@ public partial class FlipProfitViewModel : ViewModelBase
 
     private void OnTradeAdded(Trade trade)
     {
+        if (_disposed) return;
         Dispatcher.UIThread.Post(() =>
         {
             _ = LoadFlipsAsync();
@@ -240,6 +313,12 @@ public partial class FlipProfitViewModel : ViewModelBase
     public async Task InitializeAsync()
     {
         await LoadFlipsAsync();
+    }
+
+    [RelayCommand]
+    public Task RefreshActiveTabAsync()
+    {
+        return IsScannerTabSelected ? LoadScannerAsync() : LoadFlipsAsync();
     }
 
     [RelayCommand]
@@ -269,7 +348,7 @@ public partial class FlipProfitViewModel : ViewModelBase
             OpenFlips = new ObservableCollection<OpenFlip>(open);
             Summary = sum;
 
-            var locList = new System.Collections.Generic.List<string> { "All" };
+            var locList = new List<string> { "All" };
             locList.AddRange(discLocs);
             if (!Locations.SequenceEqual(locList))
             {
@@ -279,11 +358,6 @@ public partial class FlipProfitViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
-            if (_scannerRefreshPending)
-            {
-                _scannerRefreshPending = false;
-                _ = LoadScannerAsync();
-            }
         }
     }
 
@@ -295,7 +369,40 @@ public partial class FlipProfitViewModel : ViewModelBase
 
     partial void OnSearchTextChanged(string value)
     {
-        _ = LoadFlipsAsync();
+        _scannerDirty = true;
+        var nextCts = new CancellationTokenSource();
+        var previousCts = Interlocked.Exchange(ref _searchDebounceCts, nextCts);
+        if (previousCts != null)
+        {
+            try { previousCts.Cancel(); } catch (ObjectDisposedException) { }
+            previousCts.Dispose();
+        }
+
+        var token = nextCts.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(SearchDebounceMs, token);
+                if (!token.IsCancellationRequested && !_disposed)
+                {
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (IsScannerTabSelected)
+                        {
+                            _ = LoadScannerAsync();
+                        }
+                        else
+                        {
+                            _ = LoadFlipsAsync();
+                        }
+                    });
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        });
     }
 
     partial void OnSelectedTimeRangeChanged(string value)
@@ -336,7 +443,11 @@ public partial class FlipProfitViewModel : ViewModelBase
         {
             _settingsManager.UserSettings.FlipBuyMarketLocationId = id.Value;
         }
-        _ = LoadScannerAsync();
+        _scannerDirty = true;
+        if (IsScannerTabSelected)
+        {
+            _ = LoadScannerAsync();
+        }
     }
 
     partial void OnSelectedSellLocationChanged(string value)
@@ -346,12 +457,40 @@ public partial class FlipProfitViewModel : ViewModelBase
         {
             _settingsManager.UserSettings.FlipSellMarketLocationId = id.Value;
         }
-        _ = LoadScannerAsync();
+        _scannerDirty = true;
+        if (IsScannerTabSelected)
+        {
+            _ = LoadScannerAsync();
+        }
     }
 
     partial void OnSelectedSortModeChanged(string value)
     {
-        _ = LoadScannerAsync();
+        _scannerDirty = true;
+        if (IsScannerTabSelected)
+        {
+            _ = LoadScannerAsync();
+        }
+    }
+
+    partial void OnUsePremiumTaxChanged(bool value)
+    {
+        _settingsManager.UserSettings.FlipScannerUsePremiumTax = value;
+        _scannerDirty = true;
+        if (IsScannerTabSelected)
+        {
+            _ = LoadScannerAsync();
+        }
+    }
+
+    partial void OnOnlyProfitableScannerChanged(bool value)
+    {
+        _settingsManager.UserSettings.FlipScannerOnlyProfitable = value;
+        _scannerDirty = true;
+        if (IsScannerTabSelected)
+        {
+            _ = LoadScannerAsync();
+        }
     }
 
     [RelayCommand]
@@ -362,15 +501,19 @@ public partial class FlipProfitViewModel : ViewModelBase
 
     public async Task LoadScannerAsync()
     {
-        if (IsLoading)
+        if (_disposed) return;
+
+        if (_isScannerLoading)
         {
-            // A flip-list load is running; remember this and re-run once it finishes so the
-            // latest market data isn't silently dropped.
+            // A scanner computation is already in flight; re-run once it completes so
+            // the newest market data or filter change isn't dropped.
             _scannerRefreshPending = true;
             return;
         }
+
         _scannerRefreshPending = false;
-        IsLoading = true;
+        _isScannerLoading = true;
+        _scannerDirty = false;
 
         try
         {
@@ -382,24 +525,60 @@ public partial class FlipProfitViewModel : ViewModelBase
                 return;
             }
 
-            var results = _marketArbitrageService.Compute(buyId.Value, sellId.Value) ?? [];
+            var usePremium = UsePremiumTax;
+            var onlyProfitable = OnlyProfitableScanner;
+            var search = SearchText;
+            var sortByRoi = string.Equals(SelectedSortMode, "ROI %", StringComparison.Ordinal);
+            var serverId = _playerState.AlbionServer?.Id;
 
-            results = SelectedSortMode switch
-            {
-                "ROI %" => results.OrderByDescending(o => o.RoiPercent).ToList(),
-                _ => results.OrderByDescending(o => o.NetProfitSilver).ToList()
-            };
+            // Offload snapshot + grouping + sorting to a background thread so UI never stalls.
+            var results = await Task.Run(() => _marketArbitrageService.Compute(
+                buyMarketLocationId: buyId.Value,
+                sellMarketLocationId: sellId.Value,
+                usePremiumTax: usePremium,
+                serverId: serverId,
+                maxAge: TradeService.DefaultMarketOrderTtl,
+                searchText: search,
+                onlyProfitable: onlyProfitable,
+                sortByRoi: sortByRoi));
 
-            Opportunities = new ObservableCollection<ArbitrageOpportunity>(results);
+            Opportunities = new ObservableCollection<ArbitrageOpportunity>(results ?? []);
         }
         finally
         {
-            IsLoading = false;
-            if (_scannerRefreshPending)
+            _isScannerLoading = false;
+            if (_scannerRefreshPending && !_disposed)
             {
                 _scannerRefreshPending = false;
                 _ = LoadScannerAsync();
             }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        AlbionLocations.LocationsReady -= OnLocationsReady;
+        _tradeService.OnTradeAdded -= OnTradeAdded;
+        _tradeService.OnMarketOrdersChanged -= OnMarketOrdersChanged;
+
+        var scannerCts = Interlocked.Exchange(ref _scannerRefreshCts, null);
+        if (scannerCts != null)
+        {
+            try { scannerCts.Cancel(); } catch (ObjectDisposedException) { }
+            scannerCts.Dispose();
+        }
+
+        var searchCts = Interlocked.Exchange(ref _searchDebounceCts, null);
+        if (searchCts != null)
+        {
+            try { searchCts.Cancel(); } catch (ObjectDisposedException) { }
+            searchCts.Dispose();
         }
     }
 }

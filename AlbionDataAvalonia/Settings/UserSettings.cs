@@ -426,6 +426,36 @@ public class UserSettings : INotifyPropertyChanged
         }
     }
 
+    private bool flipScannerUsePremiumTax = true;
+    public bool FlipScannerUsePremiumTax
+    {
+        get => flipScannerUsePremiumTax;
+        set
+        {
+            if (flipScannerUsePremiumTax != value)
+            {
+                flipScannerUsePremiumTax = value;
+                OnPropertyChanged(nameof(FlipScannerUsePremiumTax));
+                Log.Information("Flip scanner use premium tax set to {FlipScannerUsePremiumTax}", flipScannerUsePremiumTax);
+            }
+        }
+    }
+
+    private bool flipScannerOnlyProfitable = false;
+    public bool FlipScannerOnlyProfitable
+    {
+        get => flipScannerOnlyProfitable;
+        set
+        {
+            if (flipScannerOnlyProfitable != value)
+            {
+                flipScannerOnlyProfitable = value;
+                OnPropertyChanged(nameof(FlipScannerOnlyProfitable));
+                Log.Information("Flip scanner only profitable set to {FlipScannerOnlyProfitable}", flipScannerOnlyProfitable);
+            }
+        }
+    }
+
     protected virtual void OnPropertyChanged(string propertyName)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

@@ -10,7 +10,7 @@
         ShowInTaskbar="True"
         WindowStartupLocation="CenterOwner"
         Title="Update available"
-        Icon="/Assets/logo.ico">
+        Icon="/Assets/albionpulse.ico">
 
     <StackPanel Margin="20" Spacing="14">
         <TextBlock x:Name="TitleText"

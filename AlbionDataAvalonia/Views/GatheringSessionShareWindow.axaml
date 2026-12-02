@@ -12,7 +12,7 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         Title="Share gathering session"
-        Icon="/Assets/logo.ico">
+        Icon="/Assets/albionpulse.ico">
 
     <Grid RowDefinitions="*,Auto" Margin="18" RowSpacing="14">
         <Border Background="#101010"

@@ -76,17 +76,15 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
 - **Chiều tính đúng:**
   - Ở chợ **MUA**: lấy lệnh **bán (offer) giá thấp nhất** — đây là giá thực tế bạn phải trả để mua.
   - Ở chợ **BÁN**: lấy lệnh **mua (request) giá cao nhất** — đây là giá thực tế bạn nhận khi bán.
-  - `NetProfit = Sell × (1 − 6.5%) − Buy` (giá bán sau phí trừ giá mua); `ROI = NetProfit / Buy × 100%`.
-  - **Hiện TẤT CẢ items đã quét** (không lọc theo lãi): item đủ 2 phía hiện lãi/ROI;
-    item chỉ ở 1 chợ vẫn hiện tên + giá (phía kia = 0). Sắp xếp: lãi cao → cả 2 phía → 1 phía.
+  - **Thuế tùy chọn Premium / Non-Premium:** mặc định Premium **6.5%** (`4% thuế + 2.5% setup`) hoặc Non-Premium **10.5%** (`8% thuế + 2.5% setup`), bật/tắt ngay trên thanh lọc tab Quét chợ (`UserSettings.FlipScannerUsePremiumTax`). Công thức: `NetProfit = Sell × (1 − feeRate) − Buy`; `ROI = NetProfit / Buy × 100%`.
+  - **Lọc linh hoạt & hiển thị trực quan:** hỗ trợ ô tìm kiếm `SearchText` (debounce 150ms), checkbox *"Chỉ hiện có lãi"* (`OnlyProfitableScanner`), cột **Độ mới** (`<1p`, `5p`, `1g...`), và màu xanh/đỏ/xám cho lãi/lỗ/thiếu phía qua `ProfitBrushConverter`.
+  - **Ưu tiên sắp xếp & chỉ số chính xác:** luôn ưu tiên nhóm đủ 2 phía (`HasBothSides`) đứng trước nhóm thiếu 1 phía; `BestNetProfitSilver` và `AvgRoiPercent` chỉ tính trên nhóm đủ 2 phía (không bị kéo lệch bởi item 1 phía có ROI = 0).
   - **Đơn vị giá:** `MarketOrder.UnitPriceSilver` lưu từ packet Photon theo đơn vị gốc
     (= silver × 10.000) giống `Trade.cs` (`/ 10000.0`). Scanner chia `/ 10_000` khi nạp giá
     mua/bán (so sánh min/max trên giá thô vì chia hằng số không đổi thứ tự) → cột
     Giá Mua / Giá Bán / Lãi / ROI hiển thị silver thật, không bị inflated ×10.000.
-- **Location của order:** gói tin chợ **không gửi `LocationId`**; handler gán **theo vị trí nhân vật lúc lướt**
-  (`playerState.Location.Id`) → orders quét ở Caerleon mang location 3005, quét ở Black Market mang 3003.
-- **Cache:** `TradeService` lưu order keyed theo `Id`, cap **20000**, evict **FIFO thật** (queue thứ tự chèn)
-  — đủ giữ cả offers + requests của một phiên lướt 2 chợ, không đá nhau.
+- **Location, Server & Thời gian của order (chống race):** gói tin chợ **không gửi `LocationId`**; handler gán `LocationId`, `CapturedAtUtc` và `ServerId` **trước** khi gọi `AddMarketOrdersToCache(...)` để mọi subscriber luôn nhận đủ dữ liệu hợp lệ.
+- **Cache đồng bộ & Lưu bền vững qua phiên (JSON Local Snapshot):** `TradeService` dùng `_marketCacheLock` đồng bộ hóa `Dictionary` + `Queue` FIFO (cap **20.000**) + bộ đếm O(1) `GetMarketOrderStats()`; lọc TTL mặc định **60 phút** và theo `ServerId`. Snapshot tự lưu nền (debounce 15 giây + flush khi thoát) ra `%LocalAppData%\AFMDataClient\data\market-orders-cache.json` bằng ghi nguyên tử (`.tmp` → `File.Move`), nạp lại tự động khi mở app (không cần EF migration, 100% cục bộ).
 - **Dữ liệu:** chỉ đọc từ `TradeService.GetMarketOrdersSnapshot()` (cache chợ capture thụ động) —
   hoàn toàn cục bộ, **không gọi mạng, không upload** (Compliance).
 - **Khởi tạo dropdown (chống race):** `AlbionLocations` tải CDN **bất đồng bộ sau shell**; nếu
@@ -94,12 +92,7 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
   dù dữ liệu đầy đủ. Fix: `AlbionLocations` phát **event `LocationsReady`** ngay khi tải xong;
   ViewModel subscribe và **repin `Mua tại`/`Bán tại`** trên UI thread; `GetSelectedMarketId` có
   fallback parse số (3005/3003). Không gọi mạng thêm — chỉ chờ dữ liệu sẵn sàng.
-- **Chống treo khi lướt chợ nhanh (debounce):** `OnMarketOrdersChanged` bắn mỗi batch packet chợ
-  (chạy trên thread mạng). Nếu mỗi lần bắn đều `Post` một `Compute()` lên UI thread thì lướt nhanh
-  (burst) làm ngập UI thread → app lag rồi treo/crash. Fix: debounce cộng dồn mọi event trong cửa sổ
-  **250 ms** thành **một** lần refresh duy nhất (dùng `CancellationTokenSource`); nếu refresh bị
-  bỏ qua vì đang load danh sách flip, đánh dấu `_scannerRefreshPending` để chạy lại sau. Áp dụng cả
-  cho thống kê Market ở Dashboard (`OnMarketOrdersChangedForStats`).
+- **Chống treo khi lướt chợ nhanh (debounce nền + `Task.Run`):** `OnMarketOrdersChanged` bắn mỗi batch packet chợ trên thread mạng. `FlipProfitViewModel` và `MainViewModel` dùng `Interlocked.Exchange` + `Dispose()` cho `CancellationTokenSource`, delay **250 ms** ngay trên ThreadPool (không spam `Dispatcher.UIThread.Post`), chạy `MarketArbitrageService.Compute(...)` trong `Task.Run(...)`, và chỉ tính scanner khi tab Quét chợ đang mở (`_isScannerTabActive`). Dashboard đọc bộ đếm O(1) thay vì duyệt lại 20.000 phần tử.
 
 ---
 
@@ -109,8 +102,9 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
 - Đảm bảo người dùng không bao giờ bị quên bật app khi chơi game, hỗ trợ mở game 1-chạm đồng bộ và tự động điều tiết tài nguyên máy tính.
 
 ### Các thành phần chính
-1. **Game Process Watcher (Bộ giám sát tiến trình):**
-   - Định kỳ kiểm tra sự xuất hiện của tiến trình `Albion-Online`, `Albion-Online_BE`, hoặc `AlbionLauncher`.
+1. **Game Process Watcher (Bộ giám sát tiến trình — Chuẩn Compliance & Không rò rỉ handle):**
+   - Định kỳ mỗi 3 giây kiểm tra trên background timer (`System.Threading.Timer`, có cờ chống chồng lệnh) sự xuất hiện của tiến trình `Albion-Online`, `Albion-Online_BE`, hoặc `AlbionLauncher`, luôn `Dispose()` mọi đối tượng `Process`.
+   - **Tuyệt đối không mở handle / đọc `MainModule`** của tiến trình game (loại bỏ rủi ro với BattlEye); chỉ dò đường dẫn cài đặt qua Registry Steam / thư mục mặc định / đường dẫn người dùng cấu hình.
    - Khi phát hiện game bật: Tự động đánh thức Packet Sniffer, làm mới trạng thái Dashboard và gửi thông báo kết nối.
    - Khi game tắt: Tự động đưa Sniffer vào chế độ Idle (ngủ tiết kiệm CPU/RAM).
 2. **One-Click Game Launcher (Khởi chạy 1-chạm):**
@@ -137,5 +131,10 @@ nên ô "Fail" tăng vô hạn mỗi lần game lướt chợ, gây hiểu nhầ
   - **EMV (Giá ước tính)**: giữ từ cache `ItemEstimatedMarketValueService` (đã cập nhật realtime).
 - Đèn trạng thái + đèn xanh/đỏ tự cập nhật theo `IsCapturingMarketData` (có lệnh trong cache hay không);
   dòng chờ game khi chưa có dữ liệu.
-- Dữ liệu cập nhật realtime qua `TradeService.OnMarketOrdersChanged` — đếm snapshot nội bộ, không phụ
-  thuộc đăng nhập, không upload, 100% tuân thủ Compliance.
+- Dữ liệu cập nhật realtime qua `TradeService.OnMarketOrdersChanged` — đọc trực tiếp bộ đếm O(1) `TradeService.GetMarketOrderStats()`, không phụ thuộc đăng nhập, không upload, 100% tuân thủ Compliance.
+
+---
+
+## 6. Bộ Nhận diện Icon AlbionPulse & Khóa Auto-Updater Upstream
+- **Bộ Icon thống nhất:** Thay thế toàn bộ 6 file icon cũ (`afm-logo.*`, `albiondata-client.*`, `logo.ico`, `logo.icns`) bằng bộ icon **AlbionPulse** mới (`albionpulse.png`, multi-size `albionpulse.ico` 16–256px, `albionpulse.icns`), sinh tự động từ `scripts/generate_app_icons.ps1`. Gắn `<ApplicationIcon>` vào `AlbionDataAvalonia.Desktop.csproj` để nhúng thẳng vào `AFMDataClient.exe` và Desktop shortcut.
+- **Khóa Auto-Updater Upstream:** Xóa `LatestVersionUrl` / `LatesVersionDownloadUrl` trỏ về `JPCodeCraft/AlbionDataAvalonia` trong `DefaultAppSettings.json`, vô hiệu hóa tải `DefaultAppSettings.json` từ CDN upstream trong `SettingsManager.cs`, và chỉ chạy `_updateTimer` trong `App.axaml.cs` khi có URL fork riêng — ngăn triệt để tình trạng bản upstream tự tải đè làm bật lại upload và crash do lệch migration SQLite.

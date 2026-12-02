@@ -11,6 +11,7 @@
 
     <UserControl.Resources>
         <conv:CurrencyFormatConverter x:Key="CurrencyConverter" />
+        <conv:ProfitBrushConverter x:Key="ProfitBrushConverter" />
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -65,7 +66,7 @@
                 <TextBlock Text="{DynamicResource Flip_Desc}" 
                            FontSize="12" Foreground="{DynamicResource AFMTextSecondary}" Margin="0,2,0,0" />
             </StackPanel>
-            <Button Grid.Column="1" Command="{Binding LoadFlipsCommand}" Padding="10,6" CornerRadius="6" VerticalAlignment="Center">
+            <Button Grid.Column="1" Command="{Binding RefreshActiveTabCommand}" Padding="10,6" CornerRadius="6" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <TextBlock Text="🔄" VerticalAlignment="Center" />
                     <TextBlock Text="{DynamicResource Flip_Refresh}" VerticalAlignment="Center" />
@@ -80,7 +81,7 @@
                     <TextBlock Classes="MetricTitle" Text="{DynamicResource Flip_TotalProfit}" />
                     <TextBlock Classes="MetricValue" 
                                Text="{Binding Summary.TotalNetProfitSilver, Converter={StaticResource CurrencyConverter}, ConverterParameter='Signed'}"
-                               Foreground="{DynamicResource AFMProfitGreen}" />
+                               Foreground="{Binding Summary.TotalNetProfitSilver, Converter={StaticResource ProfitBrushConverter}}" />
                 </StackPanel>
             </Border>
 
@@ -193,7 +194,7 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding NetProfitSilver, Converter={StaticResource CurrencyConverter}, ConverterParameter='Signed'}"
-                                               Foreground="{DynamicResource AFMProfitGreen}"
+                                               Foreground="{Binding NetProfitSilver, Converter={StaticResource ProfitBrushConverter}}"
                                                FontWeight="SemiBold"
                                                VerticalAlignment="Center" />
                                 </DataTemplate>
@@ -329,7 +330,7 @@
                             <TextBlock Classes="MetricTitle" Text="{DynamicResource Flip_BestNetProfit}" />
                             <TextBlock Classes="MetricValue"
                                        Text="{Binding BestNetProfitSilver, Converter={StaticResource CurrencyConverter}, ConverterParameter='Signed'}"
-                                       Foreground="{DynamicResource AFMProfitGreen}" />
+                                       Foreground="{Binding BestNetProfitSilver, Converter={StaticResource ProfitBrushConverter}}" />
                         </StackPanel>
                     </Border>
 
@@ -344,14 +345,22 @@
                 <!-- Scanner Filter Row -->
                 <Border Grid.Row="1" Background="{DynamicResource AFMCardBackground}" BorderBrush="{DynamicResource AFMCardBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
                     <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <CheckBox IsChecked="{Binding UsePremiumTax}" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Flip_PremiumTaxToggle}" FontSize="12" />
+                        </CheckBox>
+
+                        <CheckBox IsChecked="{Binding OnlyProfitableScanner}" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Flip_OnlyProfitableToggle}" FontSize="12" />
+                        </CheckBox>
+
                         <TextBlock Text="{DynamicResource Flip_BuyLocation}" FontSize="12" Foreground="{DynamicResource AFMTextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <ComboBox ItemsSource="{Binding BuyLocationOptions}" SelectedItem="{Binding SelectedBuyLocation}" Width="150" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding BuyLocationOptions}" SelectedItem="{Binding SelectedBuyLocation}" Width="140" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" />
 
                         <TextBlock Text="{DynamicResource Flip_SellLocation}" FontSize="12" Foreground="{DynamicResource AFMTextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <ComboBox ItemsSource="{Binding SellLocationOptions}" SelectedItem="{Binding SelectedSellLocation}" Width="150" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding SellLocationOptions}" SelectedItem="{Binding SelectedSellLocation}" Width="140" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" />
 
                         <TextBlock Text="{DynamicResource Flip_SortBy}" FontSize="12" Foreground="{DynamicResource AFMTextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <ComboBox ItemsSource="{Binding SortModeOptions}" SelectedItem="{Binding SelectedSortMode}" Width="110" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding SortModeOptions}" SelectedItem="{Binding SelectedSortMode}" Width="105" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" />
 
                         <Button Command="{Binding RefreshScannerCommand}" Padding="10,6" CornerRadius="6" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -434,6 +443,7 @@
                             </DataGridTemplateColumn>
 
                             <DataGridTextColumn Header="{DynamicResource Flip_Amount}" Binding="{Binding Amount, StringFormat='{}{0:N0}'}" />
+                            <DataGridTextColumn Header="{DynamicResource Flip_FreshnessCol}" Binding="{Binding FreshnessText}" Width="68" />
                         </DataGrid.Columns>
                     </DataGrid>
 

@@ -6,7 +6,7 @@
 		xmlns:vm="clr-namespace:AlbionDataAvalonia.ViewModels"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="AlbionDataAvalonia.Views.MainWindow"
-        Icon="/Assets/logo.ico"
+        Icon="/Assets/albionpulse.ico"
         Title="AlbionPulse"
 		ExtendClientAreaToDecorationsHint="True"
 		ExtendClientAreaTitleBarHeightHint="30"
@@ -59,7 +59,7 @@
 				<TextBlock HorizontalAlignment="Center"
 						   FontSize="18"
 						   FontWeight="DemiBold"
-						   Text="Starting Albion Data Client…" />
+						   Text="Starting AlbionPulse…" />
 				<ProgressBar Height="6" IsIndeterminate="True" />
 			</StackPanel>
 		</Border>

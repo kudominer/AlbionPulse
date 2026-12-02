@@ -6,32 +6,43 @@ using AlbionDataAvalonia.State;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace AlbionDataAvalonia.Network.Services;
 
-public class TradeService
+public class TradeService : IDisposable
 {
     private readonly PlayerState _playerState;
     private readonly ItemsIdsService _itemsIdsService;
     private readonly MailService _mailService;
-    private List<Trade> Trades { get; set; } = new();
 
-    // Market order cache keyed by MarketOrder.Id. Uses a ConcurrentDictionary so lookups
-    // and snapshots are fast and duplicates are naturally avoided. Cap raised to ~20000 so a
-    // browsing session covering BOTH the Caerleon Market offers AND the Black Market requests
-    // stays in cache at once — a smaller FIFO (5000) evicted one side, leaving the other side
-    // alone and making the cross-market scanner look empty even though data was captured.
+    // Market order cache keyed by MarketOrder.Id, synchronized via _marketCacheLock so
+    // the dictionary, FIFO queue, and O(1) offer/request counters always stay consistent
+    // under concurrent packet bursts. Cap 20000 keeps both Caerleon offers and Black Market
+    // requests in memory together.
     private const int MarketOrdersCacheCapacity = 20000;
-    private readonly ConcurrentDictionary<ulong, MarketOrder> marketOrdersCache = new ConcurrentDictionary<ulong, MarketOrder>();
-    // True FIFO insertion order for stable eviction. ConcurrentDictionary.Keys order is
-    // unspecified, so evicting Keys.FirstOrDefault() was effectively random and could drop a
-    // freshly-captured order right after it was added.
-    private readonly Queue<ulong> orderInsertionOrder = new Queue<ulong>();
+    public static readonly TimeSpan DefaultMarketOrderTtl = TimeSpan.FromMinutes(60);
+    private static readonly TimeSpan CacheAutoSaveDebounce = TimeSpan.FromSeconds(15);
+
+    private readonly object _marketCacheLock = new();
+    private readonly Dictionary<ulong, MarketOrder> marketOrdersCache = new();
+    private readonly Queue<ulong> orderInsertionOrder = new();
+    private int _cachedOfferCount;
+    private int _cachedRequestCount;
+
+    private readonly object _cacheSaveLock = new();
+    private readonly object _autoSaveTimerLock = new();
+    private Timer? _cacheAutoSaveTimer;
+    private volatile bool _cacheDirty;
+    private bool _disposed;
+
+    private static string MarketOrdersCachePath => Path.Combine(AppData.DataDirectoryPath, "market-orders-cache.json");
+
     private Trade? unconfirmedTrade = null;
 
     public Action<Trade>? OnTradeAdded;
@@ -364,59 +375,129 @@ public class TradeService
             return;
         }
 
-        foreach (var order in orders)
+        int totalCount;
+        bool changed = false;
+        var nowUtc = DateTime.UtcNow;
+
+        lock (_marketCacheLock)
         {
-            // Only accept orders that have a meaningful Id.
-            if (order.Id == 0)
+            foreach (var order in orders)
             {
-                continue;
-            }
-
-            if (marketOrdersCache.TryAdd(order.Id, order))
-            {
-                orderInsertionOrder.Enqueue(order.Id);
-            }
-            else
-            {
-                // Update in place (price/amount can change), keep original insertion position.
-                marketOrdersCache[order.Id] = order;
-            }
-
-            // Enforce capacity: evict the oldest-inserted entries (true FIFO).
-            while (marketOrdersCache.Count > MarketOrdersCacheCapacity)
-            {
-                while (orderInsertionOrder.Count > 0)
+                // Only accept orders that have a meaningful Id.
+                if (order.Id == 0)
                 {
-                    var oldest = orderInsertionOrder.Dequeue();
-                    if (marketOrdersCache.TryRemove(oldest, out _))
+                    continue;
+                }
+
+                if (order.CapturedAtUtc == default)
+                {
+                    order.CapturedAtUtc = nowUtc;
+                }
+
+                if (marketOrdersCache.TryGetValue(order.Id, out var existing))
+                {
+                    if (existing.AuctionType != order.AuctionType)
+                    {
+                        DecrementTypeCounterLocked(existing.AuctionType);
+                        IncrementTypeCounterLocked(order.AuctionType);
+                    }
+                    marketOrdersCache[order.Id] = order;
+                }
+                else
+                {
+                    marketOrdersCache[order.Id] = order;
+                    orderInsertionOrder.Enqueue(order.Id);
+                    IncrementTypeCounterLocked(order.AuctionType);
+                }
+
+                changed = true;
+
+                // Enforce capacity: evict the oldest-inserted entries (true FIFO).
+                while (marketOrdersCache.Count > MarketOrdersCacheCapacity)
+                {
+                    while (orderInsertionOrder.Count > 0)
+                    {
+                        var oldest = orderInsertionOrder.Dequeue();
+                        if (marketOrdersCache.Remove(oldest, out var removed))
+                        {
+                            DecrementTypeCounterLocked(removed.AuctionType);
+                            break;
+                        }
+                    }
+
+                    if (orderInsertionOrder.Count == 0)
                     {
                         break;
                     }
                 }
-                // If the insertion queue ran dry but we're still over cap, bail out to avoid an infinite loop.
-                if (orderInsertionOrder.Count == 0)
-                {
-                    break;
-                }
             }
+
+            totalCount = marketOrdersCache.Count;
         }
 
-        Log.Debug("Added {Count} market orders to cache (total {Total})", orders.Count, marketOrdersCache.Count);
+        if (!changed)
+        {
+            return;
+        }
+
+        _cacheDirty = true;
+        ScheduleCacheAutoSave();
+        Log.Debug("Added {Count} market orders to cache (total {Total})", orders.Count, totalCount);
         OnMarketOrdersChanged?.Invoke();
     }
 
     /// <summary>
-    /// Returns a snapshot copy of all market orders currently held in the cache.
-    /// The returned list is detached from the internal cache, so callers may use it safely.
+    /// Returns O(1) counts of cached offers, requests, and total market orders without copying the cache.
     /// </summary>
-    public IReadOnlyList<MarketOrder> GetMarketOrdersSnapshot()
+    public (int Offers, int Requests, int Total) GetMarketOrderStats()
     {
-        return marketOrdersCache.Values.ToList();
+        lock (_marketCacheLock)
+        {
+            return (_cachedOfferCount, _cachedRequestCount, marketOrdersCache.Count);
+        }
+    }
+
+    /// <summary>
+    /// Returns a detached snapshot of market orders currently held in the cache,
+    /// optionally pruning expired entries and filtering by server.
+    /// </summary>
+    public IReadOnlyList<MarketOrder> GetMarketOrdersSnapshot(TimeSpan? maxAge = null, int? serverId = null)
+    {
+        lock (_marketCacheLock)
+        {
+            if (maxAge.HasValue && maxAge.Value > TimeSpan.Zero)
+            {
+                PruneExpiredLocked(DateTime.UtcNow - maxAge.Value);
+            }
+
+            if (marketOrdersCache.Count == 0)
+            {
+                return Array.Empty<MarketOrder>();
+            }
+
+            var result = new List<MarketOrder>(marketOrdersCache.Count);
+            foreach (var order in marketOrdersCache.Values)
+            {
+                if (serverId.HasValue && order.ServerId.HasValue && order.ServerId.Value != serverId.Value)
+                {
+                    continue;
+                }
+                result.Add(order);
+            }
+
+            return result;
+        }
     }
 
     public MarketOrder? GetMarketOrderFromCache(ulong id)
     {
-        if (!marketOrdersCache.TryGetValue(id, out var result))
+        MarketOrder? result;
+        lock (_marketCacheLock)
+        {
+            marketOrdersCache.TryGetValue(id, out result);
+        }
+
+        if (result == null)
         {
             Log.Verbose("Market order not found in cache: {OrderId}", id);
             return null;
@@ -424,6 +505,232 @@ public class TradeService
 
         Log.Verbose("Got market order from cache: {OrderId}", id);
         return result;
+    }
+
+    /// <summary>
+    /// Restores non-expired passively-captured market orders from local disk on startup.
+    /// </summary>
+    public async Task LoadMarketOrdersCacheAsync(TimeSpan? maxAge = null)
+    {
+        var path = MarketOrdersCachePath;
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        try
+        {
+            List<MarketOrder>? persisted;
+            await using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true))
+            {
+                persisted = await JsonSerializer.DeserializeAsync<List<MarketOrder>>(stream);
+            }
+
+            if (persisted == null || persisted.Count == 0)
+            {
+                return;
+            }
+
+            var cutoffUtc = DateTime.UtcNow - (maxAge ?? DefaultMarketOrderTtl);
+            var validOrders = persisted
+                .Where(o => o != null && o.Id != 0 && o.CapturedAtUtc >= cutoffUtc)
+                .OrderBy(o => o.CapturedAtUtc)
+                .ToList();
+
+            if (validOrders.Count == 0)
+            {
+                return;
+            }
+
+            int restoredCount = 0;
+            lock (_marketCacheLock)
+            {
+                foreach (var order in validOrders)
+                {
+                    if (marketOrdersCache.ContainsKey(order.Id))
+                    {
+                        continue;
+                    }
+
+                    marketOrdersCache[order.Id] = order;
+                    orderInsertionOrder.Enqueue(order.Id);
+                    IncrementTypeCounterLocked(order.AuctionType);
+                    restoredCount++;
+
+                    while (marketOrdersCache.Count > MarketOrdersCacheCapacity)
+                    {
+                        while (orderInsertionOrder.Count > 0)
+                        {
+                            var oldest = orderInsertionOrder.Dequeue();
+                            if (marketOrdersCache.Remove(oldest, out var removed))
+                            {
+                                DecrementTypeCounterLocked(removed.AuctionType);
+                                break;
+                            }
+                        }
+
+                        if (orderInsertionOrder.Count == 0)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (restoredCount > 0)
+            {
+                Log.Information("Restored {Count} cached market orders from local snapshot", restoredCount);
+                OnMarketOrdersChanged?.Invoke();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to load persisted market order cache from {Path}", path);
+        }
+    }
+
+    /// <summary>
+    /// Atomically persists non-expired market orders to local disk (100% local, no network).
+    /// </summary>
+    public void SaveMarketOrdersCache()
+    {
+        lock (_cacheSaveLock)
+        {
+            if (!_cacheDirty)
+            {
+                return;
+            }
+
+            List<MarketOrder> snapshot;
+            var cutoffUtc = DateTime.UtcNow - DefaultMarketOrderTtl;
+            lock (_marketCacheLock)
+            {
+                PruneExpiredLocked(cutoffUtc);
+                snapshot = marketOrdersCache.Values.ToList();
+            }
+
+            try
+            {
+                var path = MarketOrdersCachePath;
+                var dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrWhiteSpace(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                var tempPath = path + ".tmp";
+                using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    JsonSerializer.Serialize(stream, snapshot);
+                }
+
+                File.Move(tempPath, path, overwrite: true);
+                _cacheDirty = false;
+                Log.Debug("Persisted {Count} market orders to local cache snapshot", snapshot.Count);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Failed to save market order cache snapshot");
+            }
+        }
+    }
+
+    private void ScheduleCacheAutoSave()
+    {
+        lock (_autoSaveTimerLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _cacheAutoSaveTimer ??= new Timer(_ => SaveMarketOrdersCache(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            _cacheAutoSaveTimer.Change(CacheAutoSaveDebounce, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private void PruneExpiredLocked(DateTime cutoffUtc)
+    {
+        if (marketOrdersCache.Count == 0)
+        {
+            return;
+        }
+
+        List<ulong>? expiredIds = null;
+        foreach (var kv in marketOrdersCache)
+        {
+            if (kv.Value.CapturedAtUtc != default && kv.Value.CapturedAtUtc < cutoffUtc)
+            {
+                expiredIds ??= new List<ulong>();
+                expiredIds.Add(kv.Key);
+            }
+        }
+
+        if (expiredIds == null)
+        {
+            return;
+        }
+
+        foreach (var id in expiredIds)
+        {
+            if (marketOrdersCache.Remove(id, out var removed))
+            {
+                DecrementTypeCounterLocked(removed.AuctionType);
+            }
+        }
+
+        if (orderInsertionOrder.Count > MarketOrdersCacheCapacity * 2)
+        {
+            var remaining = orderInsertionOrder.Where(id => marketOrdersCache.ContainsKey(id)).ToList();
+            orderInsertionOrder.Clear();
+            foreach (var id in remaining)
+            {
+                orderInsertionOrder.Enqueue(id);
+            }
+        }
+
+        _cacheDirty = true;
+    }
+
+    private void IncrementTypeCounterLocked(AuctionType type)
+    {
+        if (type == AuctionType.offer)
+        {
+            _cachedOfferCount++;
+        }
+        else if (type == AuctionType.request)
+        {
+            _cachedRequestCount++;
+        }
+    }
+
+    private void DecrementTypeCounterLocked(AuctionType type)
+    {
+        if (type == AuctionType.offer)
+        {
+            _cachedOfferCount = Math.Max(0, _cachedOfferCount - 1);
+        }
+        else if (type == AuctionType.request)
+        {
+            _cachedRequestCount = Math.Max(0, _cachedRequestCount - 1);
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_autoSaveTimerLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _cacheAutoSaveTimer?.Dispose();
+            _cacheAutoSaveTimer = null;
+        }
+
+        SaveMarketOrdersCache();
     }
 
     public void SetUnconfirmedTrade(Trade trade)

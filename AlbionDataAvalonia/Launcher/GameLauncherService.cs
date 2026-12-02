@@ -5,17 +5,20 @@ using Serilog;
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
+using System.Threading;
 
 namespace AlbionDataAvalonia.Launcher;
 
-public class GameLauncherService
+public class GameLauncherService : IDisposable
 {
     private readonly SettingsManager _settingsManager;
-    private DispatcherTimer? _processWatcherTimer;
-    private bool _lastGameRunningState;
+    private readonly object _timerLock = new();
+    private Timer? _processWatcherTimer;
+    private int _isPolling;
+    private volatile bool _lastGameRunningState;
+    private bool _disposed;
 
-    public bool IsGameRunning { get; private set; }
+    public bool IsGameRunning => _lastGameRunningState;
 
     public event Action<bool>? GameRunningStateChanged;
     public event Action? GameDetected;
@@ -27,89 +30,92 @@ public class GameLauncherService
 
     public void StartProcessWatcher()
     {
-        if (_processWatcherTimer != null) return;
-
-        _lastGameRunningState = CheckIsGameRunning();
-        IsGameRunning = _lastGameRunningState;
-
-        _processWatcherTimer = new DispatcherTimer
+        lock (_timerLock)
         {
-            Interval = TimeSpan.FromSeconds(3)
-        };
-        _processWatcherTimer.Tick += (s, e) => PollGameProcess();
-        _processWatcherTimer.Start();
+            if (_disposed || _processWatcherTimer != null)
+            {
+                return;
+            }
+
+            // Poll on a ThreadPool timer so process enumeration never runs on the UI thread.
+            _processWatcherTimer = new Timer(_ => PollGameProcess(), null, TimeSpan.Zero, TimeSpan.FromSeconds(3));
+        }
 
         Log.Information("Game process watcher started.");
     }
 
+    public void StopProcessWatcher()
+    {
+        lock (_timerLock)
+        {
+            _processWatcherTimer?.Dispose();
+            _processWatcherTimer = null;
+        }
+    }
+
     private void PollGameProcess()
     {
-        var currentRunning = CheckIsGameRunning();
-
-        if (currentRunning != _lastGameRunningState)
+        if (_disposed || Interlocked.Exchange(ref _isPolling, 1) != 0)
         {
-            _lastGameRunningState = currentRunning;
-            IsGameRunning = currentRunning;
+            return;
+        }
 
-            Log.Information("Game running state changed: {IsRunning}", currentRunning);
-            GameRunningStateChanged?.Invoke(currentRunning);
+        try
+        {
+            var currentRunning = CheckIsGameRunning();
 
-            if (currentRunning)
+            if (currentRunning != _lastGameRunningState)
             {
-                GameDetected?.Invoke();
+                _lastGameRunningState = currentRunning;
+                Log.Information("Game running state changed: {IsRunning}", currentRunning);
+
+                Dispatcher.UIThread.Post(() =>
+                {
+                    GameRunningStateChanged?.Invoke(currentRunning);
+                    if (currentRunning)
+                    {
+                        GameDetected?.Invoke();
+                    }
+                });
             }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isPolling, 0);
         }
     }
 
     public bool CheckIsGameRunning()
     {
+        // Compliance: only check process name presence via OS process snapshot;
+        // NEVER open handles to read MainModule/memory of Albion Online / BattlEye.
+        return HasProcess("Albion-Online")
+            || HasProcess("Albion-Online_BE")
+            || HasProcess("AlbionLauncher");
+    }
+
+    private static bool HasProcess(string processName)
+    {
+        Process[]? processes = null;
         try
         {
-            var p1 = Process.GetProcessesByName("Albion-Online");
-            if (p1.Length > 0)
-            {
-                // Auto-detect and save path if not already set
-                TryCapturePathFromProcess(p1[0]);
-                return true;
-            }
-
-            var p2 = Process.GetProcessesByName("Albion-Online_BE");
-            if (p2.Length > 0)
-            {
-                TryCapturePathFromProcess(p2[0]);
-                return true;
-            }
-
-            var p3 = Process.GetProcessesByName("AlbionLauncher");
-            if (p3.Length > 0)
-            {
-                TryCapturePathFromProcess(p3[0]);
-                return true;
-            }
-
-            return false;
+            processes = Process.GetProcessesByName(processName);
+            return processes.Length > 0;
         }
         catch (Exception ex)
         {
-            Log.Verbose(ex, "Error checking game running processes.");
+            Log.Verbose(ex, "Error checking game running process {ProcessName}.", processName);
             return false;
         }
-    }
-
-    private void TryCapturePathFromProcess(Process process)
-    {
-        if (string.IsNullOrWhiteSpace(_settingsManager.UserSettings.GameExecutablePath))
+        finally
         {
-            try
+            if (processes != null)
             {
-                var filePath = process.MainModule?.FileName;
-                if (!string.IsNullOrWhiteSpace(filePath) && File.Exists(filePath))
+                foreach (var proc in processes)
                 {
-                    _settingsManager.UserSettings.GameExecutablePath = filePath;
-                    Log.Information("Captured game executable path from running process: {Path}", filePath);
+                    proc.Dispose();
                 }
             }
-            catch { }
         }
     }
 
@@ -223,7 +229,8 @@ public class GameLauncherService
             var currentExePath = Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(currentExePath))
             {
-                currentExePath = Process.GetCurrentProcess().MainModule?.FileName;
+                using var currentProc = Process.GetCurrentProcess();
+                currentExePath = currentProc.MainModule?.FileName;
             }
 
             if (string.IsNullOrWhiteSpace(currentExePath))
@@ -264,6 +271,21 @@ public class GameLauncherService
             Log.Error(ex, "Failed to create desktop shortcut");
             message = $"Error: {ex.Message}";
             return false;
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_timerLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _processWatcherTimer?.Dispose();
+            _processWatcherTimer = null;
         }
     }
 }

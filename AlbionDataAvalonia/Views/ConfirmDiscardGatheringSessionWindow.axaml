@@ -10,7 +10,7 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         Title="Discard current session?"
-        Icon="/Assets/logo.ico">
+        Icon="/Assets/albionpulse.ico">
 
     <StackPanel Margin="20" Spacing="14">
         <TextBlock Text="Discard current session?"

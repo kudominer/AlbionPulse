@@ -38,7 +38,7 @@
 
 	<TrayIcon.Icons>
 		<TrayIcons>
-			<TrayIcon Icon="/Assets/logo.ico"
+			<TrayIcon Icon="/Assets/albionpulse.ico"
                       ToolTipText="AlbionPulse"
 					  Clicked="OnTrayClicked">
 				<TrayIcon.Menu>
