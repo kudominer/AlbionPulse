@@ -68,40 +68,24 @@ public partial class MainViewModel : ViewModelBase
     private bool isGameRunning;
 
     [ObservableProperty]
-    private bool isSearchingGame;
-
-    [ObservableProperty]
     private string launcherMessage = string.Empty;
 
     [ObservableProperty]
     private bool hasLauncherMessage;
 
-    public IBrush GameStatusBrush => IsGameRunning 
-        ? Brush.Parse("#10B981") 
-        : (IsSearchingGame ? Brush.Parse("#F59E0B") : Brush.Parse("#71717A"));
+    public IBrush GameStatusBrush => IsGameRunning
+        ? Brush.Parse("#10B981")
+        : Brush.Parse("#71717A");
 
-    public string GameRunningStatusText => IsGameRunning 
-        ? GetResourceString("Launcher_GameRunning", "Albion Online đang chạy") 
-        : (IsSearchingGame 
-            ? GetResourceString("Launcher_GameSearching", "Đang dò tìm Albion Online...") 
-            : GetResourceString("Launcher_GameStopped", "Albion Online chưa mở"));
+    public string GameRunningStatusText => IsGameRunning
+        ? GetResourceString("Launcher_GameRunning", "Đã kết nối với Albion Online")
+        : GetResourceString("Launcher_GameStopped", "Đang chờ dữ liệu từ Albion Online");
 
     public string GameStatusSubText => IsGameRunning
-        ? (_playerState?.IsInGame == true ? (_playerState.Location.FriendlyName) : GetResourceString("Dashboard_GameConnected", "Đã kết nối"))
-        : (IsSearchingGame ? GetResourceString("Launcher_ScanningProcess", "Đang quét tiến trình game...") : string.Empty);
+        ? (_playerState?.Location.FriendlyName ?? GetResourceString("Dashboard_GameConnected", "Đã kết nối"))
+        : GetResourceString("Launcher_PassiveModeDesc", "Chế độ nghe mạng thụ động (không quét tiến trình game)");
 
     partial void OnIsGameRunningChanged(bool value)
-    {
-        if (value)
-        {
-            IsSearchingGame = false;
-        }
-        OnPropertyChanged(nameof(GameRunningStatusText));
-        OnPropertyChanged(nameof(GameStatusBrush));
-        OnPropertyChanged(nameof(GameStatusSubText));
-    }
-
-    partial void OnIsSearchingGameChanged(bool value)
     {
         OnPropertyChanged(nameof(GameRunningStatusText));
         OnPropertyChanged(nameof(GameStatusBrush));
@@ -363,19 +347,8 @@ public partial class MainViewModel : ViewModelBase
         _tradeService = tradeService;
         _gameLauncherService = gameLauncherService;
 
-        if (_gameLauncherService != null)
-        {
-            IsGameRunning = _gameLauncherService.IsGameRunning;
-            _gameLauncherService.GameRunningStateChanged += state =>
-            {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    IsGameRunning = state;
-                    OnPropertyChanged(nameof(GameRunningStatusText));
-                    OnPropertyChanged(nameof(GameStatusBrush));
-                });
-            };
-        }
+        // Trạng thái kết nối dựa hoàn toàn vào gói tin thụ động (không quét tiến trình game).
+        IsGameRunning = _playerState.IsInGame;
 
         LocationName = _playerState.Location.FriendlyName;
         PlayerName = _playerState.PlayerName;
@@ -600,6 +573,8 @@ public partial class MainViewModel : ViewModelBase
         PlayerName = e.Name;
         HasPremium = e.HasPremium;
         AlbionServerName = e.AlbionServer?.Name ?? "Unknown";
+        IsGameRunning = e.IsInGame;
+        OnPropertyChanged(nameof(GameStatusSubText));
         RefreshPlayerAffiliation();
         UploadToAfmOnly = e.UploadToAfmOnly;
         ContributeToPublic = e.ContributeToPublic;
@@ -852,8 +827,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        IsSearchingGame = true;
-        var (launched, msg) = await Task.Run(() =>
+        var (_, msg) = await Task.Run(() =>
         {
             var ok = _gameLauncherService.LaunchGame(out var message);
             return (ok, message);
@@ -861,40 +835,6 @@ public partial class MainViewModel : ViewModelBase
 
         LauncherMessage = msg;
         HasLauncherMessage = !string.IsNullOrWhiteSpace(msg);
-        IsGameRunning = _gameLauncherService.IsGameRunning;
-
-        if (!launched || IsGameRunning)
-        {
-            IsSearchingGame = false;
-            return;
-        }
-
-        // Clear searching state if game process watcher hasn't detected the game within 5 seconds
-        await Task.Delay(TimeSpan.FromSeconds(5));
-        IsGameRunning = _gameLauncherService.IsGameRunning;
-        IsSearchingGame = false;
-    }
-
-    [RelayCommand]
-    private async Task ScanGame()
-    {
-        if (_gameLauncherService == null)
-        {
-            return;
-        }
-
-        IsSearchingGame = true;
-        var running = await Task.Run(() => _gameLauncherService.CheckIsGameRunning());
-        IsGameRunning = running;
-        OnPropertyChanged(nameof(GameRunningStatusText));
-        OnPropertyChanged(nameof(GameStatusBrush));
-
-        if (!running)
-        {
-            await Task.Delay(TimeSpan.FromSeconds(2));
-        }
-
-        IsSearchingGame = false;
     }
 
     [RelayCommand]

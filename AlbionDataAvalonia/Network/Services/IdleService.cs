@@ -1,4 +1,4 @@
-﻿using AlbionDataAvalonia.Settings;
+using AlbionDataAvalonia.Settings;
 using AlbionDataAvalonia.State;
 using Serilog;
 using System;

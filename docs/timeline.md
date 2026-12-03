@@ -67,7 +67,8 @@
 | **31/08/2026 (chiều)** | Công thức lãi ròng rõ nghĩa hơn (kết quả không đổi) | ✅ Hoàn thành | `3c2d896`: `NetProfit = Sell×0.935 − Buy` thay vì `(Sell−Buy) − Sell×6.5%`; cùng giá trị, minh bạch hơn; build 0 Error |
 | **31/08/2026 (chiều)** | Chống treo/crash khi lướt chợ quá nhanh (burst packet) | ✅ Hoàn thành | `7357105`: debounce 250ms cho scanner & thống kê Market; build 0 Error |
 | **03/12/2026 04:15** | Khắc phục toàn diện Data/Backend/Frontend, lưu cache chợ bền vững, khóa Auto-Updater upstream & Bộ Icon AlbionPulse mới (Phương án B) | ✅ Hoàn thành | `4eb60ad`: build 0 Error, push `origin/master` |
-| **03/12/2026 04:38** | Fix triệt để ngốn 39.3% CPU idle, `Application Hang`, crash mở đúp shortcut (`Dispatcher shut down`) & vòng lặp restart Npcap 5 phút | ✅ Hoàn thành | Ràng `ProgressBar.IsIndeterminate` theo `IsInitializing` (UI thread về 0% CPU); chuyển Named Mutex + `EventWaitHandle` kích hoạt cửa sổ sang `Program.Main()`; sửa `IdleService` hết lặp 5p; `Uploader` dùng `SemaphoreSlim`; `GameLauncherService` dùng `CreateToolhelp32Snapshot`; `LaunchGame`/`ScanGame` async; build 0 Error & xác minh CPU tổng ~0.28% |
+| **03/12/2026 04:38** | Fix triệt để ngốn 39.3% CPU idle, `Application Hang`, crash mở đúp shortcut (`Dispatcher shut down`) & vòng lặp restart Npcap 5 phút | ✅ Hoàn thành | `4595243`: build 0 Error, push `origin/master` |
+| **03/12/2026 11:28** | Chuẩn hóa Launcher chính thức (`AlbionLauncher.exe`) & Gỡ bỏ hoàn toàn Quét tiến trình game (Phương án A + C — Tối đa Compliance BattlEye) | ✅ Hoàn thành | Xóa 100% Process Watcher & P/Invoke khỏi `GameLauncherService`; tự động chuyển `game\Albion-Online.exe` → `launcher\AlbionLauncher.exe`; chặn mở thẳng file game; thêm cảnh báo BattlEye trong Settings; Hero Card đọc thụ động từ `PlayerState.IsInGame`; build 0 Error |
 
 ---
 
@@ -128,6 +129,15 @@
   3. **Vòng lặp đóng/mở Npcap mỗi 5 phút (`IdleService.cs`):** Khi `LastPacketTime == DateTime.MinValue`, điều kiện idle `> 20 phút` luôn đúng. Đã theo dõi `lastIdleResetUtc` và đổi `Thread.Sleep` sang `await Task.Delay(..., ct)`.
   4. **Tối ưu CPU & chống nghẽn UI:** `GameLauncherService` chuyển sang `CreateToolhelp32Snapshot` 1 lượt quét (0 handle vào game, ~0% CPU); `Uploader.ProcessItemsAsync` đổi từ polling 100ms sang `SemaphoreSlim`; `MainViewModel.LaunchGame()` / `ScanGame()` chạy bất đồng bộ qua `Task.Run`.
 - **Kết quả đo thực tế (`PID 24876`):** CPU idle giảm từ **39.3% → ~5.7% của 1 nhân (~0.28% tổng CPU hệ thống)**, UI thread `0.0ms` idle; mở đúp shortcut thoát sạch `ExitCode = 0`, 0 `startup-crash.txt`, 0 `Application Hang`.
+
+### Giai đoạn 9: Chuẩn hóa Launcher Chính thức & Gỡ bỏ Hoàn toàn Quét Tiến trình Game (Phương án A + C — 03/12/2026)
+- **Bối cảnh:** Khi chơi game, BattlEye báo ngắt kết nối (*"Please make sure you launch Albion Online through the game launcher! Reason: Disallowed Program [Virtual Machine]"*). Rà soát cho thấy: (a) phía Windows đang bật Hypervisor (`HvHost` Running + `codex-windows-sandbox-service`) gây lỗi `[Virtual Machine]`; (b) phía code `AlbionPulse`, `GameLauncherService` đang ưu tiên `game\Albion-Online.exe` thay vì `launcher\AlbionLauncher.exe` và vẫn chạy timer quét tiến trình 3s.
+- **Triển khai kết hợp Phương án A + C (100% hợp pháp, không bypass BattlEye):**
+  1. `GameLauncherService.cs`: gỡ bỏ 100% Process Watcher, `CreateToolhelp32Snapshot`, `Process.GetProcessesByName`, timer 3s và `IDisposable` (zero process query). Chuẩn hóa chỉ tìm/mở `launcher\AlbionLauncher.exe`, thêm `IsDirectGameClientPath()` + `NormalizeConfiguredLauncherPath()` tự động chuyển cấu hình cũ sang `AlbionLauncher.exe` và chặn mở thẳng `Albion-Online.exe`.
+  2. `App.axaml.cs`: thay `StartProcessWatcher()` bằng `NormalizeConfiguredLauncherPath()`.
+  3. `MainViewModel.cs` & `DashboardView.axaml`: gỡ nút 🔍 Quét tiến trình; đèn trạng thái Hero Card đọc hoàn toàn thụ động từ `_playerState.IsInGame`.
+  4. `SettingsViewModel.cs`, `SettingsView.axaml`, `Strings.*.axaml`: gỡ checkbox Auto-Connect Watcher, thêm khung cảnh báo BattlEye (`IsDirectGameExeWarningVisible`) và mô tả chế độ nghe mạng thụ động.
+- **Kết quả:** Grep xác nhận 0 lệnh quét tiến trình trong `Launcher/`, 0 `Post/Put/Patch` trong `Network/`, build **0 Error**.
 
 ---
 
@@ -202,15 +212,19 @@ AlbionDataAvalonia/
 - **Đã hoàn thành Giai đoạn 8 (03/12/2026 — Fix Treo, Ngốn CPU & Single-Instance):**
   20. ✅ **Diệt ngốn 39.3% CPU & `Application Hang`:** Ràng `ProgressBar.IsIndeterminate="{Binding IsInitializing}"` ở `MainWindow.axaml` (và `LegendarySaleWindow`), tối ưu `GameLauncherService` bằng `CreateToolhelp32Snapshot`, `Uploader` dùng `SemaphoreSlim` (bỏ polling 100ms), `LaunchGame`/`ScanGame` chạy nền. UI thread khi chờ về `0.0ms`, tổng CPU hệ thống ~0.28%.
   21. ✅ **Fix crash mở đúp shortcut & vòng lặp Npcap:** Chuyển Named Mutex sang `Program.Main()` trước khi khởi tạo Avalonia kèm `EventWaitHandle` gọi cửa sổ đang chạy lên tiền cảnh (`ExitCode = 0`, 0 `startup-crash.txt`); sửa `IdleService` tôn trọng đủ chu kỳ 20 phút thay vì lặp restart Npcap mỗi 5 phút.
-- **Trạng thái build & runtime:** Solution build **0 Error** (99 warning có sẵn từ upstream). Ứng dụng `AFMDataClient.exe` đang chạy mượt mà (`Responding = True`, `Listening to Albion network packages!`, 0 lỗi Event Viewer, 0 crash).
+- **Đã hoàn thành Giai đoạn 9 (03/12/2026 — Chuẩn hóa BattlEye-Safe Launcher A + C):**
+  22. ✅ **Zero Process Watcher:** Gỡ bỏ hoàn toàn quét tiến trình game (`CreateToolhelp32Snapshot` / `GetProcessesByName` / timer 3s) khỏi `GameLauncherService`, `App.axaml.cs`, `MainViewModel` và `DashboardView`. Trạng thái kết nối Hero Card chỉ đọc thụ động từ gói tin mạng (`PlayerState.IsInGame`).
+  23. ✅ **Official `AlbionLauncher.exe` Only:** Tự động chuẩn hóa đường dẫn cũ (`game\Albion-Online.exe` → `launcher\AlbionLauncher.exe`) khi mở app, chặn mở thẳng file game bỏ qua BattlEye, và hiển thị cảnh báo BattlEye trong Settings nếu đường dẫn trỏ thẳng `Albion-Online.exe`.
+- **Trạng thái build & runtime:** Solution build **0 Error**; 0 tiến trình daemon ẩn giữ Mutex — sẵn sàng để User nhấn đúp mở trực tiếp **`AlbionPulse & Game`** ngoài Desktop.
 
 ### B. Bối cảnh & Dự định Tiếp theo của User (Immediate User Intent & Next Actions)
-1. **User kiểm thử trực tiếp trên app đang mở:**
-   - Xác nhận icon AlbionPulse mới trên Taskbar, System Tray, tiêu đề cửa sổ và Desktop shortcut.
-   - Thử mở game lướt Caerleon Market + Black Market để kiểm tra tab **Quét chợ** (màu lãi/lỗ, thuế Premium 6.5%/10.5%, lọc chỉ hiện có lãi, ô tìm kiếm, cột Độ mới, tắt mở lại app vẫn giữ cache trong 60 phút).
-2. **Lưu ý Compliance (BẮT BUỘC mọi phiên):** Mọi tính năng mới phải qua **rào chặn compliance** trong `docs/compliance.md` — không inject/đọc bộ nhớ/mở handle tiến trình game, không auto-click/bot, không gửi packet, upload & auto-updater upstream luôn tắt.
+1. **User mở lại app & kiểm thử với game:**
+   - Mở trực tiếp **`AlbionPulse & Game`** ngoài Desktop: đường dẫn trong `UserSettings.json` sẽ tự động chuyển sang `C:\Program Files (x86)\AlbionOnline\launcher\AlbionLauncher.exe`.
+   - **Lưu ý phía Windows cho lỗi `Disallowed Program [Virtual Machine]`:** Nếu mở trực tiếp `AlbionLauncher.exe` mà BattlEye vẫn báo `[Virtual Machine]`, cần tắt Hyper-V / Virtual Machine Platform / Windows Sandbox / `codex-windows-sandbox-service` trên Windows rồi khởi động lại máy (AlbionPulse hoàn toàn không tạo máy ảo và không can thiệp BattlEye).
+   - **Ghi chú thêm từ log 10:09:** Server Asia có dấu hiệu gửi gói chợ mã hóa (`Encrypted packet received! You can't see market orders!`) — nếu tình trạng này tiếp diễn khi test chợ, cần kiểm tra nguyên nhân mã hóa gói tin phía game (không liên quan BattlEye).
+2. **Lưu ý Compliance (BẮT BUỘC mọi phiên):** Tuyệt đối không inject/đọc bộ nhớ/quét tiến trình game, không bypass BattlEye, không auto-click/bot, không gửi packet, upload & auto-updater upstream luôn tắt.
 3. **Kế hoạch phát triển tiếp theo khi User yêu cầu:**
-   - Chạy kiểm thử/review sâu bằng `/swarm` (user đã thử gọi `/swarm` giữa phiên) hoặc phát triển các tính năng mở rộng tiếp theo (vd: đóng gói Release installer Inno Setup cho AlbionPulse với bộ icon mới, hoặc bộ lọc Tier/Enchantment/Quality trên tab Quét chợ).
+   - Dọn bản `Albion Free Market Data Client v0.60.0.0` cũ còn trong `%LocalAppData%\Programs` / Start Menu nếu User muốn; đóng gói Release installer Inno Setup cho AlbionPulse hoặc phát triển thêm bộ lọc cho tab Quét chợ.
 
 ### C. Hướng dẫn Thao tác cho Agent Tiếp theo:
 - **Biên dịch thử nghiệm:** `C:\Users\User\.dotnet\dotnet.exe build -c Debug AlbionDataAvalonia.sln`

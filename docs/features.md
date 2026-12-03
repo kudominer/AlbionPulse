@@ -96,22 +96,21 @@ Tài liệu này ghi lại cơ chế hoạt động và cấu trúc kỹ thuật
 
 ---
 
-## 4. Hệ sinh thái Khởi động Thông minh & Tự động Kết nối (Smart Launcher & Auto-Connect)
+## 4. Hệ sinh thái Launcher Chuẩn BattlEye & Chế độ Thụ động Tuyệt đối (BattlEye-Safe Launcher)
 
 ### Mục đích
-- Đảm bảo người dùng không bao giờ bị quên bật app khi chơi game, hỗ trợ mở game 1-chạm đồng bộ và tự động điều tiết tài nguyên máy tính.
+- Đảm bảo tách biệt 100% giữa ứng dụng AlbionPulse với tiến trình game / BattlEye Anti-Cheat (zero process query), đồng thời vẫn giữ tiện ích mở game 1-chạm an toàn qua launcher chính thức của Sandbox Interactive.
 
 ### Các thành phần chính
-1. **Game Process Watcher (Bộ giám sát tiến trình — Chuẩn Compliance & ~0% CPU):**
-   - Định kỳ mỗi 3 giây kiểm tra trên background timer (`System.Threading.Timer`, có cờ chống chồng lệnh) bằng `CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)` trên Windows (1 lượt quét duy nhất, không cấp phát `Process` và **tuyệt đối không mở handle / đọc `MainModule`** của `Albion-Online` / `Albion-Online_BE` — loại bỏ hoàn toàn rủi ro với BattlEye).
-   - **Single-Instance & Gọi lại cửa sổ:** Named Mutex (`AlbionPulse`) được kiểm tra ngay tại `Program.Main()` trước khi khởi tạo Avalonia. Khi mở đúp shortcut `AlbionPulse & Game` lúc app đã chạy, tiến trình phụ gửi tín hiệu qua `EventWaitHandle` (`AlbionPulse_ShowWindowSignal`) để gọi cửa sổ chính lên tiền cảnh rồi thoát sạch (`ExitCode = 0`), không gây crash `Dispatcher shut down`.
-   - Khi phát hiện game bật: Tự động đánh thức Packet Sniffer, làm mới trạng thái Dashboard và gửi thông báo kết nối.
-   - Khi game tắt: Tự động đưa Sniffer vào chế độ Idle (ngủ tiết kiệm CPU/RAM).
-2. **One-Click Game Launcher (Khởi chạy 1-chạm):**
-   - Tự động dò tìm file thực thi game qua Registry Windows (Steam/Standalone) hoặc các đường dẫn chuẩn (`C:\Program Files\AlbionOnline\game\Albion-Online.exe`, `...\steamapps\common\Albion Online\...`).
-   - Cung cấp nút bấm Gaming trên Dashboard để mở game ngay lập tức.
-3. **Desktop Shortcut Generator (Tạo Shortcut Thông minh):**
-   - Tự động tạo file shortcut hoặc script tiện ích ngoài màn hình Desktop (`AlbionPulse & Game.lnk`) giúp mở cả công cụ và game trong 1 cú click chuột.
+1. **Zero Process Watcher (Chế độ Nghe Mạng Thụ động Thuần túy):**
+   - Đã gỡ bỏ hoàn toàn bộ quét tiến trình game (`CreateToolhelp32Snapshot` / `Process.GetProcessesByName` / timer 3 giây). Ứng dụng không liệt kê, không chạm và không mở bất kỳ handle nào vào tiến trình `Albion-Online` / `Albion-Online_BE` / `AlbionLauncher`.
+   - Trạng thái kết nối trên Dashboard (`GameRunningStatusText`, `GameStatusBrush`) dựa hoàn toàn vào gói tin UDP port 5056 nhận được thụ động qua `PlayerState.IsInGame`.
+   - **Single-Instance & Gọi lại cửa sổ:** Named Mutex (`AlbionPulse`) được kiểm tra ngay tại `Program.Main()` trước khi khởi tạo Avalonia. Khi mở đúp shortcut `AlbionPulse & Game` lúc app đã chạy, tiến trình phụ gửi tín hiệu qua `EventWaitHandle` (`AlbionPulse_ShowWindowSignal`) để gọi cửa sổ chính lên tiền cảnh rồi thoát sạch (`ExitCode = 0`).
+2. **Official Launcher Only (`AlbionLauncher.exe`):**
+   - `GameLauncherService.DetectGameExecutablePath()` chỉ tìm file **`launcher\AlbionLauncher.exe`** chính thức (Standalone / Steam), tuyệt đối không mở trực tiếp `game\Albion-Online.exe` bỏ qua BattlEye Launcher.
+   - `NormalizeConfiguredLauncherPath()` tự động chuyển đường dẫn cũ trong `UserSettings.json` (nếu trỏ nhầm vào `game\Albion-Online.exe`) sang `launcher\AlbionLauncher.exe` ngay khi mở app; màn hình Cài đặt hiển thị cảnh báo BattlEye nếu người dùng nhập đường dẫn trỏ thẳng file game.
+3. **Desktop Shortcut Generator (Tạo Shortcut):**
+   - Tạo file shortcut ngoài màn hình Desktop (`AlbionPulse & Game.lnk`) gắn trực tiếp icon AlbionPulse mới.
 
 ---
 

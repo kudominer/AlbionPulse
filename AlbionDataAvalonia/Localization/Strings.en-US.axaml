@@ -93,20 +93,22 @@
     <x:String x:Key="Dashboard_EMV">EMV</x:String>
     <x:String x:Key="Dashboard_Festivities">Festivities</x:String>
 
-    <x:String x:Key="Launcher_PlayGame">🚀 Launch Albion Online</x:String>
-    <x:String x:Key="Launcher_GameRunning">Albion Online is running</x:String>
-    <x:String x:Key="Launcher_GameSearching">Searching for Albion Online...</x:String>
-    <x:String x:Key="Launcher_GameStopped">Albion Online not detected</x:String>
+    <x:String x:Key="Launcher_PlayGame">🚀 Open Albion Launcher</x:String>
+    <x:String x:Key="Launcher_GameRunning">Connected to Albion Online</x:String>
+    <x:String x:Key="Launcher_GameSearching">Starting Albion Launcher...</x:String>
+    <x:String x:Key="Launcher_GameStopped">Waiting for Albion Online traffic</x:String>
     <x:String x:Key="Launcher_CreateShortcut">Create Desktop Shortcut</x:String>
     <x:String x:Key="Launcher_ShortcutButton">🖥️ Create Shortcut</x:String>
-    <x:String x:Key="Launcher_ScanningProcess">Scanning game process...</x:String>
-    <x:String x:Key="Launcher_GamePath">Albion Online Executable Path (.exe)</x:String>
+    <x:String x:Key="Launcher_ScanningProcess">Passive network capture mode</x:String>
+    <x:String x:Key="Launcher_GamePath">Official Albion Launcher Path (AlbionLauncher.exe)</x:String>
     <x:String x:Key="Launcher_AutoDetect">Auto-Detect</x:String>
     <x:String x:Key="Launcher_Browse">Browse...</x:String>
     <x:String x:Key="Launcher_AutoConnectSetting">Auto-connect and capture packets on game start</x:String>
     <x:String x:Key="Launcher_NotificationSetting">Show notifications when game is detected</x:String>
-    <x:String x:Key="Launcher_SettingsSection">Albion Online Smart Launcher Configuration</x:String>
-    <x:String x:Key="Launcher_GamePathWatermark">e.g., C:\Program Files\AlbionOnline\game\Albion-Online.exe</x:String>
+    <x:String x:Key="Launcher_SettingsSection">Albion Online Launcher Configuration (BattlEye-Safe)</x:String>
+    <x:String x:Key="Launcher_GamePathWatermark">e.g., C:\Program Files (x86)\AlbionOnline\launcher\AlbionLauncher.exe</x:String>
+    <x:String x:Key="Launcher_PassiveModeDesc">Safe passive mode: zero game process scanning, listens independently to UDP 5056 traffic. Always start the game via the official AlbionLauncher.exe.</x:String>
+    <x:String x:Key="Launcher_BattlEyeWarning">⚠️ BattlEye Warning: Do not point directly to Albion-Online.exe because BattlEye requires starting via AlbionLauncher.exe. Click 'Auto-Detect' to select the official launcher.</x:String>
 
     <!-- Flip Profit Analyzer -->
     <x:String x:Key="Flip_Title">Local Flip Profit Analyzer</x:String>

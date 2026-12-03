@@ -93,20 +93,22 @@
     <x:String x:Key="Dashboard_EMV">EMV Ước tính</x:String>
     <x:String x:Key="Dashboard_Festivities">Lễ hội</x:String>
 
-    <x:String x:Key="Launcher_PlayGame">🚀 Khởi chạy Albion Online</x:String>
-    <x:String x:Key="Launcher_GameRunning">Albion Online đang chạy</x:String>
-    <x:String x:Key="Launcher_GameSearching">Đang dò tìm Albion Online...</x:String>
-    <x:String x:Key="Launcher_GameStopped">Albion Online chưa mở</x:String>
+    <x:String x:Key="Launcher_PlayGame">🚀 Mở Albion Launcher</x:String>
+    <x:String x:Key="Launcher_GameRunning">Đã kết nối với Albion Online</x:String>
+    <x:String x:Key="Launcher_GameSearching">Đang khởi chạy Albion Launcher...</x:String>
+    <x:String x:Key="Launcher_GameStopped">Đang chờ dữ liệu từ Albion Online</x:String>
     <x:String x:Key="Launcher_CreateShortcut">Tạo Shortcut Desktop</x:String>
     <x:String x:Key="Launcher_ShortcutButton">🖥️ Tạo Shortcut</x:String>
-    <x:String x:Key="Launcher_ScanningProcess">Đang quét tiến trình game...</x:String>
-    <x:String x:Key="Launcher_GamePath">Đường dẫn Albion Online (.exe)</x:String>
+    <x:String x:Key="Launcher_ScanningProcess">Chế độ nghe mạng thụ động</x:String>
+    <x:String x:Key="Launcher_GamePath">Đường dẫn Albion Launcher chính thức (AlbionLauncher.exe)</x:String>
     <x:String x:Key="Launcher_AutoDetect">Tự động dò tìm</x:String>
     <x:String x:Key="Launcher_Browse">Chọn file...</x:String>
     <x:String x:Key="Launcher_AutoConnectSetting">Tự động kết nối và bắt gói tin khi game mở</x:String>
     <x:String x:Key="Launcher_NotificationSetting">Hiển thị thông báo khi phát hiện game</x:String>
-    <x:String x:Key="Launcher_SettingsSection">Cấu hình Khởi chạy Albion Online (Smart Launcher)</x:String>
-    <x:String x:Key="Launcher_GamePathWatermark">Ví dụ: C:\Program Files\AlbionOnline\game\Albion-Online.exe</x:String>
+    <x:String x:Key="Launcher_SettingsSection">Cấu hình Khởi chạy Albion Online (Chuẩn BattlEye)</x:String>
+    <x:String x:Key="Launcher_GamePathWatermark">Ví dụ: C:\Program Files (x86)\AlbionOnline\launcher\AlbionLauncher.exe</x:String>
+    <x:String x:Key="Launcher_PassiveModeDesc">Chế độ thụ động an toàn: không quét tiến trình game, chỉ nghe lưu lượng UDP 5056 độc lập. Luôn mở game qua AlbionLauncher.exe chính thức.</x:String>
+    <x:String x:Key="Launcher_BattlEyeWarning">⚠️ Cảnh báo BattlEye: Không trỏ trực tiếp vào Albion-Online.exe vì BattlEye yêu cầu mở qua AlbionLauncher.exe. Hãy bấm 'Tự động dò tìm' để chọn đúng launcher chính thức.</x:String>
 
     <!-- Flip Profit Analyzer -->
     <x:String x:Key="Flip_Title">Phân tích Lợi nhuận Flip (Local Flip Analyzer)</x:String>

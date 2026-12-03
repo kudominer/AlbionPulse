@@ -12,7 +12,7 @@
         <TabItem Header="General">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="16" Margin="0,14,0,0">
-                                        <!-- Game Launcher Settings -->
+                    <!-- Game Launcher Settings -->
                     <Border Background="{DynamicResource AFMCardBackground}" BorderBrush="{DynamicResource AFMCardBorder}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
                         <StackPanel Spacing="8">
                             <TextBlock Text="{DynamicResource Launcher_SettingsSection}" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource AFMAccentGold}" />
@@ -21,10 +21,21 @@
                                 <TextBox Text="{Binding UserSettings.GameExecutablePath}" Watermark="{DynamicResource Launcher_GamePathWatermark}" />
                                 <Button Grid.Column="1" Command="{Binding AutoDetectGamePathCommand}" Content="{DynamicResource Launcher_AutoDetect}" Margin="8,0,0,0" Padding="10,6" />
                             </Grid>
+                            <Border IsVisible="{Binding IsDirectGameExeWarningVisible}"
+                                    Background="#33EF4444"
+                                    BorderBrush="{DynamicResource AFMLossRed}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="10,6">
+                                <TextBlock Text="{DynamicResource Launcher_BattlEyeWarning}"
+                                           FontSize="12"
+                                           Foreground="#FCA5A5"
+                                           TextWrapping="Wrap" />
+                            </Border>
                             <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                <CheckBox Content="{DynamicResource Launcher_AutoConnectSetting}" IsChecked="{Binding UserSettings.AutoConnectOnGameStart}" Margin="0,0,24,0" />
                                 <Button Command="{Binding CreateDesktopShortcutFromSettingsCommand}" Content="{DynamicResource Launcher_CreateShortcut}" Padding="10,6" />
                             </WrapPanel>
+                            <TextBlock Text="{DynamicResource Launcher_PassiveModeDesc}" FontSize="11" Foreground="{DynamicResource AFMTextSecondary}" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding LauncherSettingsStatus}" FontSize="11" Foreground="{DynamicResource AFMAccentGold}" Margin="0,2,0,0" />
                         </StackPanel>
                     </Border>

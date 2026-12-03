@@ -147,7 +147,7 @@ public partial class App : Application
 
         //CONFIGURE AUTHENTICATED BACKENDS BEFORE VIEWMODELS SUBSCRIBE TO LOGIN CHANGES
         var gameLauncher = services.GetRequiredService<AlbionDataAvalonia.Launcher.GameLauncherService>();
-        gameLauncher.StartProcessWatcher();
+        gameLauncher.NormalizeConfiguredLauncherPath();
 
         afmUploader.Initialize();
         emvBackendLoader.Initialize();
@@ -169,7 +169,6 @@ public partial class App : Application
                 _showWindowSignal?.Dispose();
                 _updateTimer?.Dispose();
                 flipProfitVm.Dispose();
-                gameLauncher.Dispose();
                 tradeService.Dispose();
                 _databaseBackupService?.Dispose();
             };

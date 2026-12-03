@@ -78,6 +78,9 @@ public partial class SettingsViewModel : ViewModelBase
         this.combatTracker.SnapshotChanged += _ => MaybeUpdateCombatStatistics();
     }
 
+    public bool IsDirectGameExeWarningVisible =>
+        AlbionDataAvalonia.Launcher.GameLauncherService.IsDirectGameClientPath(UserSettings.GameExecutablePath);
+
     [RelayCommand]
     private void AutoDetectGamePath()
     {
@@ -221,6 +224,12 @@ public partial class SettingsViewModel : ViewModelBase
 
     private void OnUserSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(UserSettings.GameExecutablePath))
+        {
+            OnPropertyChanged(nameof(IsDirectGameExeWarningVisible));
+            return;
+        }
+
         if (e.PropertyName == nameof(UserSettings.ShutDownOnClose))
         {
             OnPropertyChanged(nameof(CloseButtonHidesToTray));

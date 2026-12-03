@@ -1,259 +1,93 @@
 using AlbionDataAvalonia.Settings;
-using Avalonia.Threading;
 using Microsoft.Win32;
 using Serilog;
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Threading;
 
 namespace AlbionDataAvalonia.Launcher;
 
-public class GameLauncherService : IDisposable
+/// <summary>
+/// Strictly passive-compliant game launcher helper:
+/// - ZERO process enumeration, ZERO process watchers, ZERO handles opened to game/BattlEye processes.
+/// - Always resolves and launches the official Albion Online Launcher (AlbionLauncher.exe) so BattlEye
+///   initializes cleanly and never rejects the session for bypassing the launcher.
+/// </summary>
+public class GameLauncherService
 {
     private readonly SettingsManager _settingsManager;
-    private readonly object _timerLock = new();
-    private Timer? _processWatcherTimer;
-    private int _isPolling;
-    private volatile bool _lastGameRunningState;
-    private bool _disposed;
-
-    public bool IsGameRunning => _lastGameRunningState;
-
-    public event Action<bool>? GameRunningStateChanged;
-    public event Action? GameDetected;
 
     public GameLauncherService(SettingsManager settingsManager)
     {
         _settingsManager = settingsManager;
     }
 
-    public void StartProcessWatcher()
+    /// <summary>
+    /// Returns true if the given path points directly to the game client or BattlEye wrapper
+    /// instead of the official AlbionLauncher.exe.
+    /// </summary>
+    public static bool IsDirectGameClientPath(string? path)
     {
-        lock (_timerLock)
-        {
-            if (_disposed || _processWatcherTimer != null)
-            {
-                return;
-            }
-
-            // Poll on a ThreadPool timer so process enumeration never runs on the UI thread.
-            _processWatcherTimer = new Timer(_ => PollGameProcess(), null, TimeSpan.Zero, TimeSpan.FromSeconds(3));
-        }
-
-        Log.Information("Game process watcher started.");
-    }
-
-    public void StopProcessWatcher()
-    {
-        lock (_timerLock)
-        {
-            _processWatcherTimer?.Dispose();
-            _processWatcherTimer = null;
-        }
-    }
-
-    private void PollGameProcess()
-    {
-        if (_disposed || Interlocked.Exchange(ref _isPolling, 1) != 0)
-        {
-            return;
-        }
-
-        try
-        {
-            var currentRunning = CheckIsGameRunning();
-
-            if (currentRunning != _lastGameRunningState)
-            {
-                _lastGameRunningState = currentRunning;
-                Log.Information("Game running state changed: {IsRunning}", currentRunning);
-
-                Dispatcher.UIThread.Post(() =>
-                {
-                    GameRunningStateChanged?.Invoke(currentRunning);
-                    if (currentRunning)
-                    {
-                        GameDetected?.Invoke();
-                    }
-                });
-            }
-        }
-        finally
-        {
-            Interlocked.Exchange(ref _isPolling, 0);
-        }
-    }
-
-    public bool CheckIsGameRunning()
-    {
-        // Compliance & Performance: on Windows, use CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)
-        // in a single pass (~0.2ms, ~0% CPU, zero Process allocations, and NEVER opens handles
-        // to Albion Online / BattlEye processes).
-        if (OperatingSystem.IsWindows())
-        {
-            return CheckIsGameRunningWindowsSnapshot();
-        }
-
-        return HasProcess("Albion-Online")
-            || HasProcess("Albion-Online_BE")
-            || HasProcess("AlbionLauncher");
-    }
-
-    private static bool CheckIsGameRunningWindowsSnapshot()
-    {
-        var snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if (snapshot == IntPtr.Zero || snapshot == InvalidHandleValue)
+        if (string.IsNullOrWhiteSpace(path))
         {
             return false;
         }
 
-        try
-        {
-            var entry = new PROCESSENTRY32
-            {
-                dwSize = (uint)Marshal.SizeOf<PROCESSENTRY32>()
-            };
-
-            if (!Process32First(snapshot, ref entry))
-            {
-                return false;
-            }
-
-            do
-            {
-                var exeName = entry.szExeFile;
-                if (string.Equals(exeName, "Albion-Online.exe", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(exeName, "Albion-Online_BE.exe", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(exeName, "AlbionLauncher.exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            while (Process32Next(snapshot, ref entry));
-
-            return false;
-        }
-        catch (Exception ex)
-        {
-            Log.Verbose(ex, "Error enumerating process snapshot for game detection.");
-            return false;
-        }
-        finally
-        {
-            CloseHandle(snapshot);
-        }
+        var fileName = Path.GetFileName(path.Trim());
+        return string.Equals(fileName, "Albion-Online.exe", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fileName, "Albion-Online_BE.exe", StringComparison.OrdinalIgnoreCase);
     }
 
-    private const uint TH32CS_SNAPPROCESS = 0x00000002;
-    private static readonly IntPtr InvalidHandleValue = new(-1);
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct PROCESSENTRY32
+    /// <summary>
+    /// Automatically migrates an existing UserSettings.GameExecutablePath that pointed directly
+    /// to game\Albion-Online.exe (or Albion-Online_BE.exe) to the sibling launcher\AlbionLauncher.exe.
+    /// </summary>
+    public bool NormalizeConfiguredLauncherPath()
     {
-        public uint dwSize;
-        public uint cntUsage;
-        public uint th32ProcessID;
-        public IntPtr th32DefaultHeapID;
-        public uint th32ModuleID;
-        public uint cntThreads;
-        public uint th32ParentProcessID;
-        public int pcPriClassBase;
-        public uint dwFlags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
-        public string szExeFile;
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr CreateToolhelp32Snapshot(uint dwFlags, uint th32ProcessID);
-
-    [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "Process32FirstW", CharSet = CharSet.Unicode)]
-    private static extern bool Process32First(IntPtr hSnapshot, ref PROCESSENTRY32 lppe);
-
-    [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "Process32NextW", CharSet = CharSet.Unicode)]
-    private static extern bool Process32Next(IntPtr hSnapshot, ref PROCESSENTRY32 lppe);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool CloseHandle(IntPtr hObject);
-
-    private static bool HasProcess(string processName)
-    {
-        Process[]? processes = null;
-        try
+        var current = _settingsManager.UserSettings.GameExecutablePath;
+        if (!IsDirectGameClientPath(current))
         {
-            processes = Process.GetProcessesByName(processName);
-            return processes.Length > 0;
-        }
-        catch (Exception ex)
-        {
-            Log.Verbose(ex, "Error checking game running process {ProcessName}.", processName);
             return false;
         }
-        finally
+
+        var resolved = TryFindSiblingOfficialLauncher(current) ?? FindInstalledOfficialLauncher();
+        if (string.IsNullOrWhiteSpace(resolved) || !File.Exists(resolved))
         {
-            if (processes != null)
-            {
-                foreach (var proc in processes)
-                {
-                    proc.Dispose();
-                }
-            }
+            return false;
         }
+
+        _settingsManager.UserSettings.GameExecutablePath = resolved;
+        Log.Information("Normalized game executable path from direct client to official launcher: {Path}", resolved);
+        return true;
     }
 
     public string? DetectGameExecutablePath()
     {
-        // 1. Check user configured path first
-        if (!string.IsNullOrWhiteSpace(_settingsManager.UserSettings.GameExecutablePath) &&
-            File.Exists(_settingsManager.UserSettings.GameExecutablePath))
+        // 1. Respect configured path if it already points to a valid non-direct launcher executable
+        var configured = _settingsManager.UserSettings.GameExecutablePath;
+        if (!string.IsNullOrWhiteSpace(configured))
         {
-            return _settingsManager.UserSettings.GameExecutablePath;
-        }
-
-        // 2. Common Standalone locations
-        string[] commonPaths =
-        [
-            @"C:\Program Files\AlbionOnline\game\Albion-Online.exe",
-            @"C:\Program Files\AlbionOnline\launcher\AlbionLauncher.exe",
-            @"C:\Program Files (x86)\AlbionOnline\game\Albion-Online.exe",
-            @"C:\Program Files (x86)\AlbionOnline\launcher\AlbionLauncher.exe",
-            @"D:\AlbionOnline\game\Albion-Online.exe",
-            @"D:\AlbionOnline\launcher\AlbionLauncher.exe",
-            @"E:\AlbionOnline\game\Albion-Online.exe",
-            @"E:\AlbionOnline\launcher\AlbionLauncher.exe",
-        ];
-
-        foreach (var path in commonPaths)
-        {
-            if (File.Exists(path))
+            if (IsDirectGameClientPath(configured))
             {
-                _settingsManager.UserSettings.GameExecutablePath = path;
-                return path;
-            }
-        }
-
-        // 3. Steam Installation detection
-        if (OperatingSystem.IsWindows())
-        {
-            try
-            {
-                using var steamKey = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
-                var steamPath = steamKey?.GetValue("SteamPath") as string;
-                if (!string.IsNullOrWhiteSpace(steamPath))
+                var siblingLauncher = TryFindSiblingOfficialLauncher(configured);
+                if (!string.IsNullOrWhiteSpace(siblingLauncher))
                 {
-                    var steamGame = Path.Combine(steamPath, "steamapps", "common", "Albion Online", "game", "Albion-Online.exe");
-                    if (File.Exists(steamGame))
-                    {
-                        _settingsManager.UserSettings.GameExecutablePath = steamGame;
-                        return steamGame;
-                    }
+                    _settingsManager.UserSettings.GameExecutablePath = siblingLauncher;
+                    return siblingLauncher;
                 }
             }
-            catch (Exception ex)
+            else if (File.Exists(configured))
             {
-                Log.Verbose(ex, "Failed to read Steam registry for Albion Online.");
+                return configured;
             }
+        }
+
+        // 2. Auto-detect official AlbionLauncher.exe (Standalone / Steam)
+        var detected = FindInstalledOfficialLauncher();
+        if (!string.IsNullOrWhiteSpace(detected))
+        {
+            _settingsManager.UserSettings.GameExecutablePath = detected;
+            return detected;
         }
 
         return null;
@@ -261,16 +95,20 @@ public class GameLauncherService : IDisposable
 
     public bool LaunchGame(out string message)
     {
-        if (CheckIsGameRunning())
+        NormalizeConfiguredLauncherPath();
+
+        var configured = _settingsManager.UserSettings.GameExecutablePath;
+        if (IsDirectGameClientPath(configured))
         {
-            message = "Albion Online is already running.";
-            return true;
+            message = "Không thể mở trực tiếp Albion-Online.exe (BattlEye yêu cầu mở qua AlbionLauncher.exe). Hãy chọn đúng AlbionLauncher.exe trong Cài đặt.";
+            Log.Warning("Blocked launching direct game client executable to prevent BattlEye kick: {Path}", configured);
+            return false;
         }
 
-        var exePath = DetectGameExecutablePath();
-        if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
+        var launcherPath = DetectGameExecutablePath();
+        if (string.IsNullOrWhiteSpace(launcherPath) || !File.Exists(launcherPath))
         {
-            message = "Could not locate Albion-Online.exe. Please specify game path in Settings.";
+            message = "Không tìm thấy AlbionLauncher.exe. Vui lòng chọn đường dẫn AlbionLauncher.exe trong Cài đặt.";
             return false;
         }
 
@@ -278,20 +116,20 @@ public class GameLauncherService : IDisposable
         {
             var startInfo = new ProcessStartInfo
             {
-                FileName = exePath,
-                WorkingDirectory = Path.GetDirectoryName(exePath) ?? string.Empty,
+                FileName = launcherPath,
+                WorkingDirectory = Path.GetDirectoryName(launcherPath) ?? string.Empty,
                 UseShellExecute = true
             };
 
             Process.Start(startInfo);
-            message = "Albion Online launched successfully!";
-            Log.Information("Game launched from {Path}", exePath);
+            message = "Đã mở Albion Online Launcher chính thức!";
+            Log.Information("Official Albion Launcher started from {Path}", launcherPath);
             return true;
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to launch game executable: {Path}", exePath);
-            message = $"Failed to launch game: {ex.Message}";
+            Log.Error(ex, "Failed to launch Albion Launcher: {Path}", launcherPath);
+            message = $"Không thể mở Albion Launcher: {ex.Message}";
             return false;
         }
     }
@@ -312,12 +150,6 @@ public class GameLauncherService : IDisposable
             var currentExePath = Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(currentExePath))
             {
-                using var currentProc = Process.GetCurrentProcess();
-                currentExePath = currentProc.MainModule?.FileName;
-            }
-
-            if (string.IsNullOrWhiteSpace(currentExePath))
-            {
                 message = "Could not determine current executable path.";
                 return false;
             }
@@ -326,7 +158,7 @@ public class GameLauncherService : IDisposable
             var escapedExe = currentExePath.Replace("'", "''");
             var escapedWorkDir = (Path.GetDirectoryName(currentExePath) ?? string.Empty).Replace("'", "''");
 
-            var psScript = $"$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('{escapedShortcut}'); $s.TargetPath = '{escapedExe}'; $s.WorkingDirectory = '{escapedWorkDir}'; $s.IconLocation = '{escapedExe},0'; $s.Description = 'AlbionPulse & Albion Online Assistant'; $s.Save()";
+            var psScript = $"$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('{escapedShortcut}'); $s.TargetPath = '{escapedExe}'; $s.WorkingDirectory = '{escapedWorkDir}'; $s.IconLocation = '{escapedExe},0'; $s.Description = 'AlbionPulse Passive Market Assistant'; $s.Save()";
 
             var startInfo = new ProcessStartInfo
             {
@@ -341,12 +173,12 @@ public class GameLauncherService : IDisposable
 
             if (File.Exists(shortcutPath))
             {
-                message = "Shortcut 'AlbionPulse & Game' created on Desktop successfully!";
+                message = "Đã tạo shortcut 'AlbionPulse & Game' ngoài Desktop thành công!";
                 Log.Information("Desktop shortcut created at {Path}", shortcutPath);
                 return true;
             }
 
-            message = "Failed to create desktop shortcut.";
+            message = "Không thể tạo shortcut ngoài Desktop.";
             return false;
         }
         catch (Exception ex)
@@ -357,18 +189,83 @@ public class GameLauncherService : IDisposable
         }
     }
 
-    public void Dispose()
+    private static string? TryFindSiblingOfficialLauncher(string directGameExePath)
     {
-        lock (_timerLock)
+        try
         {
-            if (_disposed)
+            var dir = Path.GetDirectoryName(directGameExePath.Trim());
+            if (string.IsNullOrWhiteSpace(dir))
             {
-                return;
+                return null;
             }
 
-            _disposed = true;
-            _processWatcherTimer?.Dispose();
-            _processWatcherTimer = null;
+            // Case 1: ...\AlbionOnline\Albion-Online_BE.exe -> ...\AlbionOnline\launcher\AlbionLauncher.exe
+            var directSubLauncher = Path.Combine(dir, "launcher", "AlbionLauncher.exe");
+            if (File.Exists(directSubLauncher))
+            {
+                return directSubLauncher;
+            }
+
+            // Case 2: ...\AlbionOnline\game\Albion-Online.exe -> ...\AlbionOnline\launcher\AlbionLauncher.exe
+            var parentDir = Directory.GetParent(dir)?.FullName;
+            if (!string.IsNullOrWhiteSpace(parentDir))
+            {
+                var siblingLauncher = Path.Combine(parentDir, "launcher", "AlbionLauncher.exe");
+                if (File.Exists(siblingLauncher))
+                {
+                    return siblingLauncher;
+                }
+            }
         }
+        catch (Exception ex)
+        {
+            Log.Verbose(ex, "Failed to resolve sibling AlbionLauncher.exe for {Path}", directGameExePath);
+        }
+
+        return null;
+    }
+
+    private static string? FindInstalledOfficialLauncher()
+    {
+        // Standalone installations (official AlbionLauncher.exe ONLY — never direct Albion-Online.exe)
+        string[] commonLauncherPaths =
+        [
+            @"C:\Program Files (x86)\AlbionOnline\launcher\AlbionLauncher.exe",
+            @"C:\Program Files\AlbionOnline\launcher\AlbionLauncher.exe",
+            @"D:\AlbionOnline\launcher\AlbionLauncher.exe",
+            @"E:\AlbionOnline\launcher\AlbionLauncher.exe",
+        ];
+
+        foreach (var path in commonLauncherPaths)
+        {
+            if (File.Exists(path))
+            {
+                return path;
+            }
+        }
+
+        // Steam installation detection
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var steamKey = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
+                var steamPath = steamKey?.GetValue("SteamPath") as string;
+                if (!string.IsNullOrWhiteSpace(steamPath))
+                {
+                    var steamLauncher = Path.Combine(steamPath, "steamapps", "common", "Albion Online", "launcher", "AlbionLauncher.exe");
+                    if (File.Exists(steamLauncher))
+                    {
+                        return steamLauncher;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Verbose(ex, "Failed to read Steam registry for Albion Online.");
+            }
+        }
+
+        return null;
     }
 }
